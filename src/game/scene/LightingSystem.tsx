@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS } from '../types';
 import { useGameStore } from '../store';
@@ -63,6 +63,13 @@ export function LightingSystem() {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     return geo;
   }, []);
+
+  useEffect(() => {
+    return () => {
+      skyMaterial.dispose();
+      starGeo.dispose();
+    };
+  }, [skyMaterial, starGeo]);
 
   return (
     <group name="lighting_system">

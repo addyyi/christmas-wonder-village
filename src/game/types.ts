@@ -96,6 +96,7 @@ export interface GraphicsPresetConfig {
   snowCount: number;
   fogFar: number;
   enableExtraLights: boolean;
+  enableHighQualityLights: boolean;
   enableSparkles: boolean;
 }
 
@@ -104,27 +105,30 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPresetConfig> = {
     dpr: [0.75, 1],
     shadows: false,
     shadowMapSize: 512,
-    snowCount: 500,
+    snowCount: 450,
     fogFar: 135,
     enableExtraLights: false,
+    enableHighQualityLights: false,
     enableSparkles: false,
   },
   balanced: {
     dpr: [1, 1.5],
     shadows: true,
     shadowMapSize: 1024,
-    snowCount: 1200,
+    snowCount: 1100,
     fogFar: 165,
     enableExtraLights: true,
+    enableHighQualityLights: false,
     enableSparkles: true,
   },
   high: {
     dpr: [1, 2],
     shadows: true,
     shadowMapSize: 2048,
-    snowCount: 2200,
+    snowCount: 2000,
     fogFar: 190,
     enableExtraLights: true,
+    enableHighQualityLights: true,
     enableSparkles: true,
   },
 };

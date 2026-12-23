@@ -209,7 +209,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   pushToast: (title, subtitle, tone = 'info') => {
     const id = toastCounter++;
     set((s) => ({ toasts: [...s.toasts.slice(-2), { id, title, subtitle, tone }] }));
-    window.setTimeout(() => {
+    globalThis.setTimeout(() => {
       get().dismissToast(id);
     }, tone === 'celebration' ? 6500 : 3800);
   },

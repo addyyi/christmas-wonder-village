@@ -1,6 +1,5 @@
 import {
   Collider,
-  LocationId,
   PresentData,
   VillageLocationMeta,
 } from './types';
@@ -369,4 +368,65 @@ export function resolveWorldCollisions(
   }
 
   return [nx, nz];
+}
+
+/**
+ * Ray-march / sample along the horizontal segment from player head (ox, oz)
+ * to desired camera position (tx, tz) and pull the camera inward if any
+ * solid building, wall, or landmark collider obstructs the line of sight.
+ */
+export function resolveCameraPosition(
+  ox: number,
+  oz: number,
+  tx: number,
+  tz: number,
+  workshopDoorOpen: boolean,
+  padding = 0.45
+): [number, number] {
+  const dx = tx - ox;
+  const dz = tz - oz;
+  const fullDist = Math.hypot(dx, dz);
+  if (fullDist < 0.001) return [tx, tz];
+
+  const isInside = (x: number, z: number): boolean => {
+    for (const c of WORLD_COLLIDERS) {
+      if (c.type === 'circle') {
+        const r = c.radius + padding;
+        if ((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z) < r * r) return true;
+      } else {
+        if (
+          x > c.minX - padding &&
+          x < c.maxX + padding &&
+          z > c.minZ - padding &&
+          z < c.maxZ + padding
+        ) {
+          return true;
+        }
+      }
+    }
+    if (
+      !workshopDoorOpen &&
+      x > -37.1 - padding &&
+      x < -32.9 + padding &&
+      z > -18.2 - padding &&
+      z < -17.0 + padding
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  const steps = 16;
+  let safeFraction = 1;
+  for (let i = 1; i <= steps; i++) {
+    const f = i / steps;
+    const sx = ox + dx * f;
+    const sz = oz + dz * f;
+    if (isInside(sx, sz)) {
+      safeFraction = Math.max(0.28, (i - 1) / steps);
+      break;
+    }
+  }
+
+  return [ox + dx * safeFraction, oz + dz * safeFraction];
 }

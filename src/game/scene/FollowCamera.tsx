@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { runtimeInput, useGameStore } from '../store';
-import { getTerrainHeight } from '../worldData';
+import { getTerrainHeight, resolveCameraPosition } from '../worldData';
 
 /**
  * Custom smooth third-person follow camera (Reference 14).
@@ -97,9 +97,17 @@ export function FollowCamera() {
     const offsetY = Math.sin(pitch) * dist + 2.2;
     const offsetZ = Math.cos(yaw) * Math.cos(pitch) * dist;
 
-    let desiredX = runtimeInput.playerX + offsetX;
+    const rawDesiredX = runtimeInput.playerX + offsetX;
+    const rawDesiredZ = runtimeInput.playerZ + offsetZ;
+    const [desiredX, desiredZ] = resolveCameraPosition(
+      runtimeInput.playerX,
+      runtimeInput.playerZ,
+      rawDesiredX,
+      rawDesiredZ,
+      useGameStore.getState().workshopDoorOpen,
+      0.5
+    );
     let desiredY = runtimeInput.playerY + offsetY;
-    let desiredZ = runtimeInput.playerZ + offsetZ;
 
     // Prevent camera from dipping below snow terrain
     const groundAtCam = getTerrainHeight(desiredX, desiredZ) + 0.85;

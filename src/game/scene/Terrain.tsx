@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import {
@@ -116,6 +116,14 @@ export function Terrain() {
       }),
     [mats]
   );
+
+  useEffect(() => {
+    return () => {
+      terrainGeo.dispose();
+      rockMat.dispose();
+      terrainMat.dispose();
+    };
+  }, [terrainGeo, rockMat, terrainMat]);
 
   return (
     <group name="terrain_root">

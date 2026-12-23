@@ -15,6 +15,7 @@ class AudioEngine {
   private musicTimer: number | null = null;
   private melodyStep = 0;
   private initialized = false;
+  private isHidden = false;
   private settings: AudioSettings = {
     masterVolume: 0.8,
     musicVolume: 0.65,
@@ -93,10 +94,26 @@ class AudioEngine {
     this.windNode = src;
   }
 
+  public setHidden(hidden: boolean) {
+    this.isHidden = hidden;
+    if (!this.ctx || !this.masterGain) return;
+    if (hidden) {
+      this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+    } else {
+      this.masterGain.gain.setTargetAtTime(this.settings.masterVolume, this.ctx.currentTime, 0.12);
+    }
+  }
+
   private startMusicBox() {
     if (this.musicTimer !== null) return;
     this.musicTimer = window.setInterval(() => {
-      if (!this.ctx || !this.musicGain || this.ctx.state !== 'running' || !this.settings.musicEnabled) {
+      if (
+        this.isHidden ||
+        !this.ctx ||
+        !this.musicGain ||
+        this.ctx.state !== 'running' ||
+        !this.settings.musicEnabled
+      ) {
         return;
       }
       const freq = this.melody[this.melodyStep % this.melody.length];

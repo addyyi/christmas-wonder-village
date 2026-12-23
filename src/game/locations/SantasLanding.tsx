@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import { getTerrainHeight } from '../worldData';
 import { FenceSegment, StreetLantern } from '../assets/Props';
+import { useGameStore } from '../store';
+import { GRAPHICS_PRESETS } from '../types';
 
 /**
  * Location 5: Santa's Landing (Reference 08)
@@ -13,6 +15,8 @@ import { FenceSegment, StreetLantern } from '../assets/Props';
  */
 export function SantasLanding() {
   const mats = useMemo(() => getMaterials(), []);
+  const quality = useGameStore((s) => s.graphicsQuality);
+  const preset = GRAPHICS_PRESETS[quality];
   const baseY = getTerrainHeight(36, -24);
 
   return (
@@ -81,7 +85,9 @@ export function SantasLanding() {
         <mesh position={[0, 2.8, 3.25]} material={mats.lanternGlow}>
           <boxGeometry args={[0.28, 0.36, 0.28]} />
         </mesh>
-        <pointLight position={[0, 2.8, 3.8]} color="#ffbb5c" intensity={12} distance={14} decay={2} />
+        {preset.enableHighQualityLights && (
+          <pointLight position={[0, 2.8, 3.8]} color="#ffbb5c" intensity={12} distance={14} decay={2} />
+        )}
       </group>
 
       {/* Golden hay bales */}

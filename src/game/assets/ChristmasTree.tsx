@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import { useGameStore } from '../store';
+import { GRAPHICS_PRESETS } from '../types';
 
 /**
  * Centerpiece 14m Christmas Tree in Town Square matching Reference 03:
@@ -17,6 +18,8 @@ export function ChristmasTree() {
   const treeLit = useGameStore((s) => s.treeLit);
   const treeCelebrationActive = useGameStore((s) => s.treeCelebrationActive);
   const finishTreeCelebration = useGameStore((s) => s.finishTreeCelebration);
+  const quality = useGameStore((s) => s.graphicsQuality);
+  const enableSparkles = GRAPHICS_PRESETS[quality].enableSparkles;
 
   const starRef = useRef<THREE.Mesh>(null);
   const glowLightRef = useRef<THREE.PointLight>(null);
@@ -85,6 +88,12 @@ export function ChristmasTree() {
     geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     return geo;
   }, []);
+
+  useEffect(() => {
+    return () => {
+      sparkleGeo.dispose();
+    };
+  }, [sparkleGeo]);
 
   const bulbMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
@@ -228,7 +237,7 @@ export function ChristmasTree() {
       ))}
 
       {/* Rising golden sparkles after ceremony activation */}
-      {treeLit && (
+      {treeLit && enableSparkles && (
         <points ref={sparkleRef} geometry={sparkleGeo}>
           <pointsMaterial
             color="#ffd97a"

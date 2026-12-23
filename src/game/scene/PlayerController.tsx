@@ -57,6 +57,12 @@ export function PlayerController() {
   );
 
   useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {

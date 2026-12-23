@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS } from '../types';
 import { useGameStore } from '../store';
+import { getMaterials } from '../textures';
 import { Terrain } from './Terrain';
 import { LightingSystem } from './LightingSystem';
 import { Snowfall } from './Snowfall';
@@ -73,6 +74,12 @@ class SceneErrorBoundary extends Component<
 export function GameCanvas() {
   const quality = useGameStore((s) => s.graphicsQuality);
   const preset = GRAPHICS_PRESETS[quality];
+
+  useEffect(() => {
+    return () => {
+      getMaterials().dispose();
+    };
+  }, []);
 
   return (
     <SceneErrorBoundary>

@@ -3,17 +3,20 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import { useGameStore } from '../store';
+import { GRAPHICS_PRESETS } from '../types';
 
 /** Cast-iron Victorian alpine street lamp post with warm lantern glow */
 export function StreetLantern({
   position,
   lanternId,
   withLight = false,
+  lightTier = 'extra',
   height = 3.9,
 }: {
   position: [number, number, number];
   lanternId?: string;
   withLight?: boolean;
+  lightTier?: 'extra' | 'high';
   height?: number;
 }) {
   const mats = useMemo(() => getMaterials(), []);
@@ -21,6 +24,12 @@ export function StreetLantern({
     lanternId ? s.toggledLanternIds.includes(lanternId) : false
   );
   const treeLit = useGameStore((s) => s.treeLit);
+  const quality = useGameStore((s) => s.graphicsQuality);
+  const preset = GRAPHICS_PRESETS[quality];
+  const allowLight =
+    withLight &&
+    !dimmed &&
+    (lightTier === 'high' ? preset.enableHighQualityLights : preset.enableExtraLights);
 
   return (
     <group position={position}>
@@ -50,7 +59,7 @@ export function StreetLantern({
       <mesh position={[0, height + 0.46, 0]} material={mats.iron}>
         <coneGeometry args={[0.28, 0.26, 6]} />
       </mesh>
-      {withLight && !dimmed && (
+      {allowLight && (
         <pointLight
           position={[0, height + 0.18, 0]}
           color="#ffb757"
@@ -219,6 +228,8 @@ export function Campfire({
   const mats = useMemo(() => getMaterials(), []);
   const flameRef = useRef<THREE.Group>(null);
   const lightRef = useRef<THREE.PointLight>(null);
+  const quality = useGameStore((s) => s.graphicsQuality);
+  const allowLight = withLight && GRAPHICS_PRESETS[quality].enableExtraLights;
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -261,7 +272,7 @@ export function Campfire({
           <meshBasicMaterial color="#ffe085" transparent opacity={0.95} />
         </mesh>
       </group>
-      {withLight && (
+      {allowLight && (
         <pointLight
           ref={lightRef}
           position={[0, 0.85, 0]}

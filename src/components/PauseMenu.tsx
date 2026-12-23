@@ -74,6 +74,7 @@ export function PauseMenu() {
               type="range"
               min={0}
               max={100}
+              aria-label="Master Volume"
               value={Math.round(audio.masterVolume * 100)}
               className="cwv-gold-slider"
               onChange={(e) => {
@@ -90,6 +91,7 @@ export function PauseMenu() {
               type="range"
               min={0}
               max={100}
+              aria-label="Music Volume"
               value={Math.round(audio.musicVolume * 100)}
               className="cwv-gold-slider"
               onChange={(e) => {
@@ -106,6 +108,7 @@ export function PauseMenu() {
               type="range"
               min={0}
               max={100}
+              aria-label="SFX Volume"
               value={Math.round(audio.sfxVolume * 100)}
               className="cwv-gold-slider"
               onChange={(e) => {

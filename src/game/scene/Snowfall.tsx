@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GRAPHICS_PRESETS } from '../types';
@@ -44,7 +44,20 @@ export function Snowfall() {
     return tex;
   }, []);
 
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+
+  useEffect(() => {
+    return () => {
+      spriteTex.dispose();
+    };
+  }, [spriteTex]);
+
   useFrame((state, delta) => {
+    if (document.hidden) return;
     const pts = pointsRef.current;
     if (!pts) return;
     const dt = Math.min(delta, 0.05);

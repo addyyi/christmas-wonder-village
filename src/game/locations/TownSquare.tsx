@@ -144,9 +144,9 @@ export function TownSquare() {
 
       {/* Plaza Street Lanterns */}
       <StreetLantern position={[-5.2, 0, 10.6]} lanternId="sq_sw" withLight />
-      <StreetLantern position={[5.2, 0, 10.6]} lanternId="sq_se" />
+      <StreetLantern position={[5.2, 0, 10.6]} lanternId="sq_se" withLight lightTier="high" />
       <StreetLantern position={[-5.2, 0, -10.6]} lanternId="sq_nw" />
-      <StreetLantern position={[5.2, 0, -10.6]} lanternId="sq_ne" withLight />
+      <StreetLantern position={[5.2, 0, -10.6]} lanternId="sq_ne" withLight lightTier="high" />
 
       {/* Benches around the plaza */}
       <ParkBench position={[-11.8, 0, 0]} rotationY={Math.PI / 2} />
