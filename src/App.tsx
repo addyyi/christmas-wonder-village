@@ -6,6 +6,7 @@ import { PauseMenu } from './components/PauseMenu';
 import { SettingsPanel } from './components/SettingsPanel';
 import { MobileControls } from './components/MobileControls';
 import { LoadingScreen } from './components/LoadingScreen';
+import { JournalModal } from './components/JournalModal';
 import { audioEngine } from './game/audio';
 import { useGameStore } from './game/store';
 
@@ -14,7 +15,11 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.code === 'Escape') {
         const store = useGameStore.getState();
-        if (store.infoModal) {
+        if (store.journalOpen) {
+          store.closeJournal();
+        } else if (store.dialogueModal) {
+          store.setDialogueModal(null);
+        } else if (store.infoModal) {
           store.setInfoModal(null);
         } else if (store.settingsOpen) {
           store.setSettingsOpen(false);
@@ -45,6 +50,7 @@ export function App() {
       <MainMenu />
       <GameHUD />
       <MobileControls />
+      <JournalModal />
       <PauseMenu />
       <SettingsPanel />
     </main>

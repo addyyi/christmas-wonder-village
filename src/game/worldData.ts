@@ -1,6 +1,5 @@
 import {
   Collider,
-  LocationId,
   PresentData,
   VillageLocationMeta,
 } from './types';
@@ -32,7 +31,6 @@ export function getLakeSignedDist(x: number, z: number): number {
 
 /** Distance to the meandering creek running past Santa's Workshop down to Frozen Lake */
 export function getCreekDist(x: number, z: number): number {
-  // Creek center X shifts gently with Z from (-21, -55) through (-24, -18) to (-25, 16)
   const cx = -23 + Math.sin(z * 0.08) * 3.5;
   if (z > 20 || z < -58) return 99;
   return Math.abs(x - cx) - 2.6;
@@ -61,6 +59,16 @@ export function getTerrainHeight(x: number, z: number): number {
   const distHall = Math.hypot(x, z + 24);
   h *= 1 - (1 - smoothstep(8, 15, distHall));
 
+  // Flatten Christmas History Museum zone (17.5, -24.5)
+  const distMuseum = Math.hypot(x - 17.5, z + 24.5);
+  const flatMuseum = 1 - smoothstep(8.5, 14.5, distMuseum);
+  h *= 1 - flatMuseum;
+
+  // Flatten Santa's House terrace (35, -2)
+  const distHouse = Math.hypot(x - 35, z + 2);
+  const flatHouse = 1 - smoothstep(9.0, 15.5, distHouse);
+  h = h * (1 - flatHouse) + 0.12 * flatHouse;
+
   // Flatten Candy Cane Street around (26, 20)
   const distCandy = Math.hypot((x - 24) * 0.85, (z - 19) * 0.72);
   h *= 1 - (1 - smoothstep(12, 21, distCandy));
@@ -86,7 +94,6 @@ export function getTerrainHeight(x: number, z: number): number {
   const creekD = getCreekDist(x, z);
   if (creekD < 2.2) {
     const t = 1 - smoothstep(-0.6, 2.2, creekD);
-    // Keep bridge corridor around z = 8 flat above creek via bridge mesh
     h = Math.min(h, h * (1 - t) + -0.82 * t);
   }
 
@@ -120,6 +127,18 @@ export function getRoadFactor(x: number, z: number): number {
   if (z < -9 && z > -22) {
     factor = Math.max(factor, 1 - smoothstep(2.6, 4.1, Math.abs(x)));
   }
+
+  // Path to Christmas History Museum (from (6, -12) to (17.5, -18.5))
+  const mT = Math.max(0, Math.min(1, ((x - 6) * 11.5 + (z + 12) * -6.5) / (11.5 * 11.5 + 6.5 * 6.5)));
+  const mX = 6 + 11.5 * mT;
+  const mZ = -12 - 6.5 * mT;
+  factor = Math.max(factor, 1 - smoothstep(1.9, 3.1, Math.hypot(x - mX, z - mZ)));
+
+  // Path to Santa's House (from (13, -1) to (30, -2))
+  const shT = Math.max(0, Math.min(1, ((x - 13) * 17 + (z + 1) * -1) / (289 + 1)));
+  const shX = 13 + 17 * shT;
+  const shZ = -1 - 1 * shT;
+  factor = Math.max(factor, 1 - smoothstep(1.9, 3.1, Math.hypot(x - shX, z - shZ)));
 
   // Road to Candy Cane Street (from (9, 6) curving to (26, 26))
   const ccT = Math.max(0, Math.min(1, ((x - 8) * 19 + (z - 5) * 23) / (19 * 19 + 23 * 23)));
@@ -158,6 +177,20 @@ export const VILLAGE_LOCATIONS: VillageLocationMeta[] = [
     radius: 17,
   },
   {
+    id: 'museum',
+    name: 'CHRISTMAS HISTORY MUSEUM',
+    subtitle: 'HERITAGE HALL',
+    center: [17.5, -24.5],
+    radius: 10.5,
+  },
+  {
+    id: 'santas_house',
+    name: "SANTA'S RESIDENCE",
+    subtitle: 'EAST HEARTH RIDGE',
+    center: [35, -2],
+    radius: 11,
+  },
+  {
     id: 'workshop',
     name: "SANTA'S WORKSHOP",
     subtitle: 'NORTHWEST CREEK',
@@ -183,7 +216,7 @@ export const VILLAGE_LOCATIONS: VillageLocationMeta[] = [
     name: "SANTA'S LANDING",
     subtitle: 'REINDEER RIDGE',
     center: [36, -24],
-    radius: 18,
+    radius: 16,
   },
   {
     id: 'entrance',
@@ -217,6 +250,7 @@ export const PRESENTS_DATA: PresentData[] = [
     wrapColor: '#8d242a',
     ribbonColor: '#d8b467',
     clue: 'Resting beside the Clocktower Hall steps.',
+    unlockEntryId: 'christmas_tree_history',
   },
   {
     id: 'present_candy',
@@ -226,6 +260,7 @@ export const PRESENTS_DATA: PresentData[] = [
     wrapColor: '#234a39',
     ribbonColor: '#e0be72',
     clue: 'Tucked next to the festive bakery stall.',
+    unlockEntryId: 'candy_cane_history',
   },
   {
     id: 'present_lake',
@@ -235,6 +270,7 @@ export const PRESENTS_DATA: PresentData[] = [
     wrapColor: '#27476d',
     ribbonColor: '#dce6f0',
     clue: 'Waiting on the lantern-lit frozen lake pier.',
+    unlockEntryId: 'carols_silent_night',
   },
   {
     id: 'present_workshop',
@@ -244,6 +280,7 @@ export const PRESENTS_DATA: PresentData[] = [
     wrapColor: '#6f2e49',
     ribbonColor: '#e3c072',
     clue: 'Beside the roaring hearth inside Santa’s Workshop.',
+    unlockEntryId: 'santa_elves_lore',
   },
   {
     id: 'present_landing',
@@ -253,6 +290,7 @@ export const PRESENTS_DATA: PresentData[] = [
     wrapColor: '#b48a3e',
     ribbonColor: '#7c2529',
     clue: 'Placed by the launch ramp near Santa’s sleigh.',
+    unlockEntryId: 'rudolph_origin',
   },
 ];
 
@@ -267,6 +305,20 @@ export const WORLD_COLLIDERS: Collider[] = [
   // Town Hall Clocktower (0, -24)
   { type: 'box', id: 'clocktower_hall', minX: -9.5, maxX: 9.5, minZ: -29.0, maxZ: -19.2 },
 
+  // Christmas History Museum (17.5, -24.5) — hollow walkable gallery, doorway centered on +Z
+  { type: 'box', id: 'museum_back', minX: 13.0, maxX: 22.0, minZ: -28.0, maxZ: -27.2 },
+  { type: 'box', id: 'museum_left', minX: 13.0, maxX: 13.6, minZ: -27.6, maxZ: -21.2 },
+  { type: 'box', id: 'museum_right', minX: 21.4, maxX: 22.0, minZ: -27.6, maxZ: -21.2 },
+  { type: 'box', id: 'museum_front_l', minX: 13.0, maxX: 16.2, minZ: -21.8, maxZ: -21.0 },
+  { type: 'box', id: 'museum_front_r', minX: 18.8, maxX: 22.0, minZ: -21.8, maxZ: -21.0 },
+
+  // Santa's House (35, -2) — hollow walkable residence, doorway centered on -X (z = -2)
+  { type: 'box', id: 'house_back', minX: 37.8, maxX: 38.6, minZ: -5.9, maxZ: 1.9 },
+  { type: 'box', id: 'house_north', minX: 31.6, maxX: 38.4, minZ: -6.0, maxZ: -5.3 },
+  { type: 'box', id: 'house_south', minX: 31.6, maxX: 38.4, minZ: 1.3, maxZ: 2.0 },
+  { type: 'box', id: 'house_front_n', minX: 31.5, maxX: 32.2, minZ: -6.0, maxZ: -3.1 },
+  { type: 'box', id: 'house_front_s', minX: 31.5, maxX: 32.2, minZ: -0.9, maxZ: 2.0 },
+
   // Town Square flanking alpine houses
   { type: 'box', id: 'sq_house_w1', minX: -20.5, maxX: -12.5, minZ: -9.5, maxZ: -1.5 },
   { type: 'box', id: 'sq_house_w2', minX: -20.0, maxX: -12.5, minZ: 4.5, maxZ: 12.0 },
@@ -277,12 +329,11 @@ export const WORLD_COLLIDERS: Collider[] = [
   { type: 'box', id: 'ent_house_w', minX: -15.5, maxX: -7.5, minZ: 24.5, maxZ: 32.5 },
   { type: 'box', id: 'ent_house_e', minX: 7.5, maxX: 15.5, minZ: 24.5, maxZ: 32.5 },
 
-  // Entrance archway stone plinths (player walks cleanly between them)
+  // Entrance archway stone plinths
   { type: 'box', id: 'arch_pillar_w', minX: -5.2, maxX: -3.6, minZ: 40.6, maxZ: 42.4 },
   { type: 'box', id: 'arch_pillar_e', minX: 3.6, maxX: 5.2, minZ: 40.6, maxZ: 42.4 },
 
-  // Santa's Workshop walls (center -35, -22, doorway open on +X/+Z front facing +Z!)
-  // Width: 11 (x: -40.5..-29.5), Depth: 9 (z: -26.5..-17.5), doorway on +Z centered at x=-35 (width 3)
+  // Santa's Workshop walls (center -35, -22, doorway open on +Z facing +Z!)
   { type: 'box', id: 'ws_back', minX: -41.0, maxX: -29.0, minZ: -27.2, maxZ: -25.8 },
   { type: 'box', id: 'ws_left', minX: -41.2, maxX: -39.8, minZ: -26.8, maxZ: -17.2 },
   { type: 'box', id: 'ws_right', minX: -30.2, maxX: -28.8, minZ: -26.8, maxZ: -17.2 },
@@ -300,7 +351,7 @@ export const WORLD_COLLIDERS: Collider[] = [
 
   // Santa's Landing reindeer stable (42, -28)
   { type: 'box', id: 'reindeer_stable', minX: 37.5, maxX: 47.0, minZ: -33.0, maxZ: -24.5 },
-  // Sleigh launch platform center (roughly avoid walking straight through sleigh body)
+  // Sleigh launch platform center
   { type: 'box', id: 'sleigh_body', minX: 27.6, maxX: 31.2, minZ: -26.5, maxZ: -23.0 },
 
   // Market stall footprints in Town Square
@@ -315,7 +366,9 @@ export function resolveWorldCollisions(
   x: number,
   z: number,
   radius: number,
-  workshopDoorOpen: boolean
+  workshopDoorOpen: boolean,
+  museumDoorOpen = false,
+  houseDoorOpen = false
 ): [number, number] {
   let nx = Math.max(-WORLD_HALF_SIZE, Math.min(WORLD_HALF_SIZE, x));
   let nz = Math.max(-WORLD_HALF_SIZE, Math.min(WORLD_HALF_SIZE, z));
@@ -333,7 +386,6 @@ export function resolveWorldCollisions(
         nx += (dx / d) * push;
         nz += (dz / d) * push;
       } else {
-        // Inside box: push out along shortest axis
         const dLeft = Math.abs(nx - b.minX);
         const dRight = Math.abs(b.maxX - nx);
         const dTop = Math.abs(nz - b.minZ);
@@ -363,9 +415,15 @@ export function resolveWorldCollisions(
     }
   }
 
-  // Workshop closed door barrier
+  // Closed door barriers
   if (!workshopDoorOpen) {
     resolveBox({ minX: -37.1, maxX: -32.9, minZ: -18.2, maxZ: -17.0 });
+  }
+  if (!museumDoorOpen) {
+    resolveBox({ minX: 16.2, maxX: 18.8, minZ: -21.8, maxZ: -21.0 });
+  }
+  if (!houseDoorOpen) {
+    resolveBox({ minX: 31.5, maxX: 32.2, minZ: -3.2, maxZ: -0.8 });
   }
 
   return [nx, nz];

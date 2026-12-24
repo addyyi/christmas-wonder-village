@@ -5,6 +5,7 @@ import { getMaterials } from '../textures';
 import { useGameStore } from '../store';
 import { getTerrainHeight } from '../worldData';
 import { Campfire, FenceSegment, StreetLantern } from '../assets/Props';
+import { ChristmasElfNPC } from '../assets/Characters';
 
 /**
  * Location 2: Santa's Workshop (References 04 & 05)
@@ -234,6 +235,11 @@ export function SantasWorkshop() {
           </group>
         ))}
       </group>
+
+      {/* Animated Workshop Elves */}
+      <ChristmasElfNPC position={[1.2, 0.16, 0.55]} rotationY={Math.PI} activity="work" variant="green" phase={0} />
+      <ChristmasElfNPC position={[2.2, 0.16, -2.6]} rotationY={-0.35} activity="pack" variant="red" phase={1.8} />
+      <ChristmasElfNPC position={[2.4, 0, 5.9]} rotationY={0.25} activity="wave" variant="green" phase={0.7} />
 
       {/* Split-rail creek fence */}
       <FenceSegment start={[7.8, 0, -4.5]} end={[7.8, 0, 4.5]} />

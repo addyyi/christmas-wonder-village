@@ -1,20 +1,31 @@
-import { Gift, Pause, Snowflake, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Gift, MapPin, Pause, Snowflake, Sun, Moon, Volume2, VolumeX } from 'lucide-react';
 import { audioEngine } from '../game/audio';
 import { getLocationMeta, useGameStore } from '../game/store';
+import { TimeOfDayMode } from '../game/types';
 import { PRESENTS_DATA } from '../game/worldData';
+
+const TIME_ORDER: TimeOfDayMode[] = ['morning', 'afternoon', 'evening', 'night'];
 
 export function GameHUD() {
   const screen = useGameStore((s) => s.screen);
   const currentLocationId = useGameStore((s) => s.currentLocationId);
   const collected = useGameStore((s) => s.collectedPresentIds);
+  const unlockedEntries = useGameStore((s) => s.unlockedEntryIds);
   const treeLit = useGameStore((s) => s.treeLit);
   const activeInteractable = useGameStore((s) => s.activeInteractable);
   const infoModal = useGameStore((s) => s.infoModal);
+  const dialogueModal = useGameStore((s) => s.dialogueModal);
+  const journalOpen = useGameStore((s) => s.journalOpen);
   const toasts = useGameStore((s) => s.toasts);
   const audio = useGameStore((s) => s.audio);
+  const timeOfDay = useGameStore((s) => s.graphics.timeOfDay);
+
   const setScreen = useGameStore((s) => s.setScreen);
   const setInfoModal = useGameStore((s) => s.setInfoModal);
+  const setDialogueModal = useGameStore((s) => s.setDialogueModal);
+  const openJournal = useGameStore((s) => s.openJournal);
   const updateAudio = useGameStore((s) => s.updateAudio);
+  const setTimeOfDay = useGameStore((s) => s.setTimeOfDay);
   const triggerInteract = useGameStore((s) => s.triggerInteract);
 
   if (screen !== 'playing') return null;
@@ -22,19 +33,33 @@ export function GameHUD() {
   const location = getLocationMeta(currentLocationId);
   const totalPresents = PRESENTS_DATA.length;
   const pct = (collected.length / totalPresents) * 100;
-  const muted = !audio.musicEnabled && !audio.sfxEnabled;
+  const muted = !audio.musicEnabled && !audio.sfxEnabled && !audio.ambientEnabled;
 
   const toggleMute = () => {
     audioEngine.unlock();
     const nextEnabled = muted;
-    const next = { ...audio, musicEnabled: nextEnabled, sfxEnabled: nextEnabled };
+    const next = {
+      ...audio,
+      musicEnabled: nextEnabled,
+      sfxEnabled: nextEnabled,
+      ambientEnabled: nextEnabled,
+    };
     updateAudio(next);
     audioEngine.applySettings(next);
   };
 
+  const cycleTime = () => {
+    audioEngine.unlock();
+    audioEngine.playInteract();
+    const idx = TIME_ORDER.indexOf(timeOfDay);
+    setTimeOfDay(TIME_ORDER[(idx + 1) % TIME_ORDER.length]);
+  };
+
+  const isDay = timeOfDay === 'morning' || timeOfDay === 'afternoon';
+
   return (
     <div className="cwv-hud">
-      {/* Top-Left Location & Presents Counter (Reference 17) */}
+      {/* Top-Left Location & Progress */}
       <div className="cwv-hud-top-left">
         <div className="cwv-location-header">
           <Snowflake size={18} className="cwv-gold-icon" />
@@ -49,7 +74,9 @@ export function GameHUD() {
           <Gift size={18} className="cwv-gift-icon" />
           <div className="cwv-presents-content">
             <div className="cwv-presents-label">
-              PRESENTS DISCOVERED: <strong>{collected.length}</strong> / {totalPresents}
+              PRESENTS: <strong>{collected.length}</strong> / {totalPresents}
+              <span className="cwv-sep">&bull;</span>
+              LORE: <strong>{unlockedEntries.length}</strong>
             </div>
             <div className="cwv-presents-bar">
               <div className="cwv-presents-fill" style={{ width: `${pct}%` }} />
@@ -57,11 +84,7 @@ export function GameHUD() {
           </div>
         </div>
 
-        {treeLit && (
-          <div className="cwv-lit-pill">
-            &#10022; TREE ILLUMINATED
-          </div>
-        )}
+        {treeLit && <div className="cwv-lit-pill">&#10022; TREE ILLUMINATED</div>}
       </div>
 
       {/* Top-Right Compact Controls */}
@@ -69,10 +92,46 @@ export function GameHUD() {
         <button
           type="button"
           className="cwv-icon-btn"
+          onClick={() => {
+            audioEngine.unlock();
+            audioEngine.playInteract();
+            openJournal('encyclopedia');
+          }}
+          aria-label="Open Encyclopedia and Journal"
+          title="Encyclopedia & Journal (J)"
+        >
+          <BookOpen size={17} />
+        </button>
+        <button
+          type="button"
+          className="cwv-icon-btn"
+          onClick={() => {
+            audioEngine.unlock();
+            audioEngine.playInteract();
+            openJournal('map');
+          }}
+          aria-label="Open Village Map"
+          title="Village Map & Fast Travel"
+        >
+          <MapPin size={17} />
+        </button>
+        <button
+          type="button"
+          className="cwv-icon-btn"
+          onClick={cycleTime}
+          aria-label={`Time of day: ${timeOfDay}. Click to cycle.`}
+          title={`Time: ${timeOfDay.toUpperCase()} (click to change)`}
+        >
+          {isDay ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+        <button
+          type="button"
+          className="cwv-icon-btn"
           onClick={toggleMute}
           aria-label={muted ? 'Unmute Audio' : 'Mute Audio'}
+          title={muted ? 'Unmute Audio' : 'Mute Audio'}
         >
-          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+          {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
         </button>
         <button
           type="button"
@@ -83,8 +142,9 @@ export function GameHUD() {
             setScreen('paused');
           }}
           aria-label="Pause Game"
+          title="Pause (Esc)"
         >
-          <Pause size={18} />
+          <Pause size={17} />
         </button>
       </div>
 
@@ -98,8 +158,8 @@ export function GameHUD() {
         ))}
       </div>
 
-      {/* Contextual World Interaction Prompt (Reference 17) */}
-      {activeInteractable && !infoModal && (
+      {/* Contextual World Interaction Prompt */}
+      {activeInteractable && !infoModal && !dialogueModal && !journalOpen && (
         <button
           type="button"
           className="cwv-interact-prompt"
@@ -113,13 +173,64 @@ export function GameHUD() {
         </button>
       )}
 
-      {/* Contextual Information Modal (Sleigh / Notice Board / Stall) */}
+      {/* Character Dialogue Modal */}
+      {dialogueModal && (
+        <div className="cwv-modal-backdrop" onClick={() => setDialogueModal(null)}>
+          <div className="cwv-ornamental-card cwv-dialogue-card" onClick={(e) => e.stopPropagation()}>
+            <div className="cwv-dialogue-head">
+              <div className="cwv-card-eyebrow">{dialogueModal.role.toUpperCase()}</div>
+              {dialogueModal.badge && <span className="cwv-period-tag">{dialogueModal.badge}</span>}
+            </div>
+            <h2 className="cwv-card-title">{dialogueModal.speaker}</h2>
+            <div className="cwv-dialogue-lines">
+              {dialogueModal.lines.map((line, i) => (
+                <p key={i} className="cwv-card-copy">
+                  {line}
+                </p>
+              ))}
+            </div>
+            <div className="cwv-dialogue-actions">
+              {dialogueModal.entryId && (
+                <button
+                  type="button"
+                  className="cwv-menu-btn"
+                  style={{ justifyContent: 'center' }}
+                  onClick={() => openJournal('encyclopedia', dialogueModal.entryId)}
+                >
+                  <BookOpen size={14} />
+                  <span>READ IN ENCYCLOPEDIA</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="cwv-menu-btn cwv-menu-btn-primary cwv-card-close"
+                onClick={() => setDialogueModal(null)}
+              >
+                CONTINUE (E / ESC)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Information Modal */}
       {infoModal && (
         <div className="cwv-modal-backdrop" onClick={() => setInfoModal(null)}>
           <div className="cwv-ornamental-card" onClick={(e) => e.stopPropagation()}>
             <div className="cwv-card-eyebrow">{infoModal.subtitle}</div>
             <h2 className="cwv-card-title">{infoModal.title}</h2>
             <p className="cwv-card-copy">{infoModal.body}</p>
+            {infoModal.entryId && (
+              <button
+                type="button"
+                className="cwv-menu-btn"
+                style={{ justifyContent: 'center' }}
+                onClick={() => openJournal('encyclopedia', infoModal.entryId)}
+              >
+                <BookOpen size={14} />
+                <span>EXPLORE FULL HISTORY</span>
+              </button>
+            )}
             <button
               type="button"
               className="cwv-menu-btn cwv-menu-btn-primary cwv-card-close"
@@ -131,13 +242,15 @@ export function GameHUD() {
         </div>
       )}
 
-      {/* Bottom-Left Keycap Hints (Desktop) */}
+      {/* Bottom-Left Keycap Hints */}
       <div className="cwv-hud-hints">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>SHIFT</kbd> Sprint</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>E</kbd> Interact</span>
+        <span className="cwv-sep">&bull;</span>
+        <span><kbd>J</kbd> Journal</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>DRAG</kbd> Look</span>
         <span className="cwv-sep">&bull;</span>

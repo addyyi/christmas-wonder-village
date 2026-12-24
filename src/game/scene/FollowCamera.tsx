@@ -5,16 +5,17 @@ import { runtimeInput, useGameStore } from '../store';
 import { getTerrainHeight } from '../worldData';
 
 /**
- * Custom smooth third-person follow camera (Reference 14).
- * - On Main Menu: gentle cinematic establishing sweep showcasing the village & glowing tree.
- * - While Playing: smooth spring-damped third-person framing with mouse pointer lock
- *   OR click-drag rotation + touch swipe support.
- * - Keeps camera safely above snow terrain.
+ * Smooth, zero-allocation third-person follow camera.
+ * - Main Menu: gentle cinematic establishing sweep framing Town Square, Tree & Clocktower.
+ * - Playing: instant snap on entering village, spring-damped follow thereafter.
+ * - Supports pointer lock, click-drag, and touch swipe.
  */
 export function FollowCamera() {
   const { camera, gl } = useThree();
-  const smoothPos = useRef(new THREE.Vector3(0, 6, 42));
-  const smoothLook = useRef(new THREE.Vector3(0, 2, 0));
+  const smoothPos = useRef(new THREE.Vector3(4, 8.2, 33));
+  const smoothLook = useRef(new THREE.Vector3(-1.5, 4.2, -2));
+  const targetPos = useRef(new THREE.Vector3());
+  const targetLook = useRef(new THREE.Vector3());
   const dragging = useRef(false);
   const lastX = useRef(0);
   const lastY = useRef(0);
@@ -26,21 +27,23 @@ export function FollowCamera() {
       useGameStore.getState().setPointerLocked(document.pointerLockElement === dom);
     };
     const onMouseMove = (e: MouseEvent) => {
-      if (useGameStore.getState().screen !== 'playing') return;
+      const s = useGameStore.getState();
+      if (s.screen !== 'playing' || s.journalOpen || s.dialogueModal || s.infoModal) return;
       if (document.pointerLockElement === dom) {
         runtimeInput.yaw -= e.movementX * 0.0028;
-        runtimeInput.pitch = Math.max(0.08, Math.min(0.85, runtimeInput.pitch + e.movementY * 0.0024));
+        runtimeInput.pitch = Math.max(0.08, Math.min(0.82, runtimeInput.pitch + e.movementY * 0.0024));
       } else if (dragging.current) {
         const dx = e.clientX - lastX.current;
         const dy = e.clientY - lastY.current;
         lastX.current = e.clientX;
         lastY.current = e.clientY;
         runtimeInput.yaw -= dx * 0.0045;
-        runtimeInput.pitch = Math.max(0.08, Math.min(0.85, runtimeInput.pitch + dy * 0.0035));
+        runtimeInput.pitch = Math.max(0.08, Math.min(0.82, runtimeInput.pitch + dy * 0.0035));
       }
     };
     const onMouseDown = (e: MouseEvent) => {
-      if (useGameStore.getState().screen !== 'playing' || useGameStore.getState().infoModal) return;
+      const s = useGameStore.getState();
+      if (s.screen !== 'playing' || s.infoModal || s.dialogueModal || s.journalOpen) return;
       if (e.button === 0) {
         dragging.current = true;
         lastX.current = e.clientX;
@@ -48,7 +51,8 @@ export function FollowCamera() {
       }
     };
     const onDoubleClick = () => {
-      if (useGameStore.getState().screen !== 'playing') return;
+      const s = useGameStore.getState();
+      if (s.screen !== 'playing' || s.infoModal || s.dialogueModal || s.journalOpen) return;
       dom.requestPointerLock?.();
     };
     const onMouseUp = () => {
@@ -72,49 +76,54 @@ export function FollowCamera() {
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const screen = useGameStore.getState().screen;
+    const s = useGameStore.getState();
+    const screen = s.screen;
     const t = state.clock.elapsedTime;
 
     if (screen === 'menu' || screen === 'loading') {
-      // Hero cinematic establishing shot matching Reference 16
-      const angle = Math.sin(t * 0.14) * 0.28 + 0.12;
-      const dist = 29;
-      const targetPos = new THREE.Vector3(Math.sin(angle) * dist + 4, 8.2, Math.cos(angle) * dist + 4);
-      const targetLook = new THREE.Vector3(-1.5, 4.2, -2);
-      smoothPos.current.lerp(targetPos, Math.min(1, dt * 2.5));
-      smoothLook.current.lerp(targetLook, Math.min(1, dt * 2.5));
+      const motion = s.graphics.reducedMotion ? 0.2 : 1;
+      const angle = Math.sin(t * 0.14 * motion) * 0.24 + 0.08;
+      const dist = 28;
+      targetPos.current.set(Math.sin(angle) * dist + 3.2, 8.2, Math.cos(angle) * dist + 3.5);
+      targetLook.current.set(-0.5, 4.4, -2.5);
+      smoothPos.current.lerp(targetPos.current, Math.min(1, dt * 2.5));
+      smoothLook.current.lerp(targetLook.current, Math.min(1, dt * 2.5));
       camera.position.copy(smoothPos.current);
       camera.lookAt(smoothLook.current);
       return;
     }
 
-    // Third-person adventure camera framing
     const dist = 6.2;
     const pitch = runtimeInput.pitch;
     const yaw = runtimeInput.yaw;
 
     const offsetX = Math.sin(yaw) * Math.cos(pitch) * dist;
-    const offsetY = Math.sin(pitch) * dist + 2.2;
+    const offsetY = Math.sin(pitch) * dist + 2.1;
     const offsetZ = Math.cos(yaw) * Math.cos(pitch) * dist;
 
-    let desiredX = runtimeInput.playerX + offsetX;
+    const desiredX = runtimeInput.playerX + offsetX;
     let desiredY = runtimeInput.playerY + offsetY;
-    let desiredZ = runtimeInput.playerZ + offsetZ;
+    const desiredZ = runtimeInput.playerZ + offsetZ;
 
-    // Prevent camera from dipping below snow terrain
-    const groundAtCam = getTerrainHeight(desiredX, desiredZ) + 0.85;
+    const groundAtCam = getTerrainHeight(desiredX, desiredZ) + 0.9;
     if (desiredY < groundAtCam) desiredY = groundAtCam;
 
-    const targetPos = new THREE.Vector3(desiredX, desiredY, desiredZ);
-    const targetLook = new THREE.Vector3(
+    targetPos.current.set(desiredX, desiredY, desiredZ);
+    targetLook.current.set(
       runtimeInput.playerX,
-      runtimeInput.playerY + 1.58,
+      runtimeInput.playerY + 1.55,
       runtimeInput.playerZ
     );
 
-    const k = Math.min(1, dt * 9);
-    smoothPos.current.lerp(targetPos, k);
-    smoothLook.current.lerp(targetLook, k);
+    if (runtimeInput.snapCameraFlag) {
+      runtimeInput.snapCameraFlag = false;
+      smoothPos.current.copy(targetPos.current);
+      smoothLook.current.copy(targetLook.current);
+    } else {
+      const k = Math.min(1, dt * 10);
+      smoothPos.current.lerp(targetPos.current, k);
+      smoothLook.current.lerp(targetLook.current, k);
+    }
 
     camera.position.copy(smoothPos.current);
     camera.lookAt(smoothLook.current);

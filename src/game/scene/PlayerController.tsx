@@ -57,6 +57,12 @@ export function PlayerController() {
   );
 
   useEffect(() => {
+    return () => {
+      Object.values(mats).forEach((m) => m.dispose());
+    };
+  }, [mats]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
@@ -65,9 +71,17 @@ export function PlayerController() {
       keys.current.add(code);
 
       const store = useGameStore.getState();
-      if ((code === 'KeyE' || e.key === 'e' || e.key === 'E') && store.screen === 'playing') {
+      if ((code === 'KeyJ' || e.key === 'j' || e.key === 'J') && store.screen === 'playing') {
         audioEngine.unlock();
-        if (store.infoModal) {
+        if (store.journalOpen) store.closeJournal();
+        else store.openJournal();
+        return;
+      }
+      if ((code === 'KeyE' || e.key === 'e' || e.key === 'E') && store.screen === 'playing' && !store.journalOpen) {
+        audioEngine.unlock();
+        if (store.dialogueModal) {
+          store.setDialogueModal(null);
+        } else if (store.infoModal) {
           store.setInfoModal(null);
         } else {
           store.triggerInteract();
@@ -102,11 +116,22 @@ export function PlayerController() {
       vel.current.set(0, 0);
     }
 
+    // Handle map fast-travel teleport
+    if (runtimeInput.teleportTarget) {
+      const { x, z } = runtimeInput.teleportTarget;
+      runtimeInput.teleportTarget = null;
+      pos.current.set(x, getTerrainHeight(x, z), z);
+      vel.current.set(0, 0);
+    }
+
     let ix = runtimeInput.moveX;
     let iz = runtimeInput.moveY;
     let sprinting = runtimeInput.sprint;
 
-    if (store.screen === 'playing' && !store.infoModal) {
+    const inputBlocked =
+      store.screen !== 'playing' || Boolean(store.infoModal) || Boolean(store.dialogueModal) || store.journalOpen;
+
+    if (!inputBlocked) {
       if (keys.current.has('KeyW') || keys.current.has('ArrowUp')) iz -= 1;
       if (keys.current.has('KeyS') || keys.current.has('ArrowDown')) iz += 1;
       if (keys.current.has('KeyA') || keys.current.has('ArrowLeft')) ix -= 1;
@@ -145,7 +170,14 @@ export function PlayerController() {
     if (isMoving) {
       const nextX = pos.current.x + vel.current.x * dt;
       const nextZ = pos.current.z + vel.current.y * dt;
-      const [rx, rz] = resolveWorldCollisions(nextX, nextZ, PLAYER_RADIUS, store.workshopDoorOpen);
+      const [rx, rz] = resolveWorldCollisions(
+        nextX,
+        nextZ,
+        PLAYER_RADIUS,
+        store.workshopDoorOpen,
+        store.museumDoorOpen,
+        store.houseDoorOpen
+      );
       pos.current.x = rx;
       pos.current.z = rz;
 

@@ -65,6 +65,19 @@ export function MainMenu() {
             onClick={() => {
               audioEngine.unlock();
               audioEngine.playInteract();
+              useGameStore.getState().openJournal('encyclopedia');
+            }}
+          >
+            <span className="cwv-dot" />
+            <span>ENCYCLOPEDIA</span>
+          </button>
+
+          <button
+            type="button"
+            className="cwv-menu-btn"
+            onClick={() => {
+              audioEngine.unlock();
+              audioEngine.playInteract();
               setSettingsOpen(true);
             }}
           >
@@ -118,11 +131,11 @@ export function MainMenu() {
         </nav>
 
         <div className="cwv-menu-footer">
-          <span className="cwv-version">v1.0 &bull; CLOUD EDITION</span>
+          <span className="cwv-version">v2.0 &bull; WONDER EDITION</span>
           <div className="cwv-hints">
             <kbd>WASD</kbd> Move <span className="cwv-sep">&bull;</span>{' '}
-            <kbd>DRAG</kbd> Look <span className="cwv-sep">&bull;</span>{' '}
-            <kbd>E</kbd> Interact
+            <kbd>E</kbd> Interact <span className="cwv-sep">&bull;</span>{' '}
+            <kbd>J</kbd> Journal
           </div>
         </div>
       </div>

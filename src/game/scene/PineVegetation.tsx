@@ -56,6 +56,10 @@ export function PineVegetation() {
       if (x > 25 && x < 49 && z > -35 && z < -14) return false;
       // Clear Clocktower Hall
       if (x > -13 && x < 13 && z > -32 && z < -15) return false;
+      // Clear Christmas History Museum (17.5, -24.5)
+      if (x > 10 && x < 26 && z > -32 && z < -14) return false;
+      // Clear Santa's House (35, -2)
+      if (x > 26 && x < 44 && z > -10 && z < 7) return false;
       // Clear boathouse
       if (x > -48 && x < -35 && z > 14 && z < 28) return false;
       return true;

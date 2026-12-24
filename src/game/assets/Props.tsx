@@ -1,8 +1,15 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import { useGameStore } from '../store';
+
+/** Shared module-level unit geometries reused across all street props */
+const PROP_BOX = new THREE.BoxGeometry(1, 1, 1);
+const PROP_CYL = new THREE.CylinderGeometry(1, 1, 1, 8);
+const PROP_SPHERE = new THREE.SphereGeometry(1, 6, 6);
+const PROP_CONE = new THREE.ConeGeometry(1, 1, 6);
+const PROP_TORUS = new THREE.TorusGeometry(0.24, 0.065, 6, 12);
 
 /** Cast-iron Victorian alpine street lamp post with warm lantern glow */
 export function StreetLantern({
@@ -24,21 +31,10 @@ export function StreetLantern({
 
   return (
     <group position={position}>
-      {/* Base plinth */}
-      <mesh position={[0, 0.22, 0]} material={mats.stoneDark} castShadow>
-        <cylinderGeometry args={[0.22, 0.3, 0.44, 8]} />
-      </mesh>
-      {/* Iron post */}
-      <mesh position={[0, height / 2, 0]} material={mats.iron} castShadow>
-        <cylinderGeometry args={[0.065, 0.1, height, 8]} />
-      </mesh>
-      {/* Cross collar */}
-      <mesh position={[0, height - 0.1, 0]} material={mats.iron}>
-        <cylinderGeometry args={[0.16, 0.08, 0.18, 8]} />
-      </mesh>
-      {/* Glass lantern housing */}
-      <mesh position={[0, height + 0.18, 0]}>
-        <cylinderGeometry args={[0.22, 0.15, 0.44, 6]} />
+      <mesh geometry={PROP_CYL} position={[0, 0.22, 0]} scale={[0.26, 0.44, 0.26]} material={mats.stoneDark} />
+      <mesh geometry={PROP_CYL} position={[0, height / 2, 0]} scale={[0.08, height, 0.08]} material={mats.iron} castShadow />
+      <mesh geometry={PROP_CYL} position={[0, height - 0.1, 0]} scale={[0.14, 0.18, 0.14]} material={mats.iron} />
+      <mesh geometry={PROP_CYL} position={[0, height + 0.18, 0]} scale={[0.19, 0.44, 0.19]}>
         <meshStandardMaterial
           color={dimmed ? '#424c5c' : '#ffe6b0'}
           emissive={dimmed ? '#000000' : '#ffb84d'}
@@ -46,10 +42,7 @@ export function StreetLantern({
           roughness={0.2}
         />
       </mesh>
-      {/* Lantern cap */}
-      <mesh position={[0, height + 0.46, 0]} material={mats.iron}>
-        <coneGeometry args={[0.28, 0.26, 6]} />
-      </mesh>
+      <mesh geometry={PROP_CONE} position={[0, height + 0.46, 0]} scale={[0.28, 0.26, 0.28]} material={mats.iron} />
       {withLight && !dimmed && (
         <pointLight
           position={[0, height + 0.18, 0]}
@@ -63,7 +56,7 @@ export function StreetLantern({
   );
 }
 
-/** Wooden festive Christmas market stall matching Reference 06 */
+/** Wooden festive Christmas market stall using shared unit geometries & instanced bulbs */
 export function MarketStall({
   position,
   rotationY = 0,
@@ -76,82 +69,48 @@ export function MarketStall({
   seed?: number;
 }) {
   const mats = useMemo(() => getMaterials(), []);
+  const awningMat = awningColor === '#6f1f26' ? mats.burgundy : mats.shutterGreen;
+  const bulbRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    if (!bulbRef.current) return;
+    const dummy = new THREE.Object3D();
+    [-1.1, -0.55, 0, 0.55, 1.1].forEach((lx, i) => {
+      dummy.position.set(lx, 2.2, 0.78);
+      dummy.scale.setScalar(0.055);
+      dummy.updateMatrix();
+      bulbRef.current!.setMatrixAt(i, dummy.matrix);
+    });
+    bulbRef.current.instanceMatrix.needsUpdate = true;
+  }, []);
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Counter base */}
-      <mesh position={[0, 0.55, 0]} material={mats.timber} castShadow receiveShadow>
-        <boxGeometry args={[3.0, 1.1, 1.5]} />
-      </mesh>
-      {/* Counter top plank */}
-      <mesh position={[0, 1.14, 0.12]} material={mats.timberPlank} receiveShadow>
-        <boxGeometry args={[3.16, 0.1, 1.72]} />
-      </mesh>
-      {/* Back wall */}
-      <mesh position={[0, 1.72, -0.68]} material={mats.timberDark} castShadow>
-        <boxGeometry args={[2.96, 1.25, 0.12]} />
-      </mesh>
-      {/* 4 corner posts */}
+      <mesh geometry={PROP_BOX} position={[0, 0.55, 0]} scale={[3.0, 1.1, 1.5]} material={mats.timber} castShadow receiveShadow />
+      <mesh geometry={PROP_BOX} position={[0, 1.14, 0.12]} scale={[3.16, 0.1, 1.72]} material={mats.timberPlank} receiveShadow />
+      <mesh geometry={PROP_BOX} position={[0, 1.72, -0.68]} scale={[2.96, 1.25, 0.12]} material={mats.timberDark} />
       {[
         [-1.42, -0.65],
         [1.42, -0.65],
         [-1.42, 0.65],
         [1.42, 0.65],
       ].map(([px, pz], i) => (
-        <mesh key={i} position={[px, 1.78, pz]} material={mats.timberDark} castShadow>
-          <boxGeometry args={[0.14, 1.45, 0.14]} />
-        </mesh>
+        <mesh key={i} geometry={PROP_BOX} position={[px, 1.78, pz]} scale={[0.14, 1.45, 0.14]} material={mats.timberDark} />
       ))}
-      {/* Gabled roof */}
-      <mesh position={[0, 2.66, 0.44]} rotation={[0.42, 0, 0]} castShadow>
-        <boxGeometry args={[3.4, 0.12, 1.45]} />
-        <meshStandardMaterial color={awningColor} roughness={0.78} />
-      </mesh>
-      <mesh position={[0, 2.75, 0.48]} rotation={[0.42, 0, 0]} material={mats.snowRoof}>
-        <boxGeometry args={[3.46, 0.14, 1.48]} />
-      </mesh>
-      <mesh position={[0, 2.66, -0.44]} rotation={[-0.42, 0, 0]} castShadow>
-        <boxGeometry args={[3.4, 0.12, 1.45]} />
-        <meshStandardMaterial color={awningColor} roughness={0.78} />
-      </mesh>
-      <mesh position={[0, 2.75, -0.48]} rotation={[-0.42, 0, 0]} material={mats.snowRoof}>
-        <boxGeometry args={[3.46, 0.14, 1.48]} />
-      </mesh>
+      <mesh geometry={PROP_BOX} position={[0, 2.66, 0.44]} rotation={[0.42, 0, 0]} scale={[3.4, 0.12, 1.45]} material={awningMat} castShadow />
+      <mesh geometry={PROP_BOX} position={[0, 2.75, 0.48]} rotation={[0.42, 0, 0]} scale={[3.46, 0.14, 1.48]} material={mats.snowRoof} />
+      <mesh geometry={PROP_BOX} position={[0, 2.66, -0.44]} rotation={[-0.42, 0, 0]} scale={[3.4, 0.12, 1.45]} material={awningMat} castShadow />
+      <mesh geometry={PROP_BOX} position={[0, 2.75, -0.48]} rotation={[-0.42, 0, 0]} scale={[3.46, 0.14, 1.48]} material={mats.snowRoof} />
 
-      {/* Pine garland & warm fairy bulbs along front fascia */}
-      <mesh position={[0, 2.28, 0.72]} rotation={[0, 0, Math.PI / 2]} material={mats.pine}>
-        <cylinderGeometry args={[0.09, 0.09, 2.95, 6]} />
-      </mesh>
-      {[-1.1, -0.55, 0, 0.55, 1.1].map((lx, i) => (
-        <mesh key={i} position={[lx, 2.2, 0.78]} material={mats.lanternGlow}>
-          <sphereGeometry args={[0.055, 6, 6]} />
-        </mesh>
-      ))}
+      <mesh geometry={PROP_CYL} position={[0, 2.28, 0.72]} rotation={[0, 0, Math.PI / 2]} scale={[0.09, 2.95, 0.09]} material={mats.pine} />
+      <instancedMesh ref={bulbRef} args={[PROP_SPHERE, mats.lanternGlow, 5]} />
 
-      {/* Festive wreath on front counter */}
-      <mesh position={[0, 0.65, 0.78]} material={mats.pine}>
-        <torusGeometry args={[0.24, 0.065, 6, 12]} />
-      </mesh>
-
-      {/* Wares displayed on counter */}
-      <mesh position={[-0.85, 1.32, 0.15]} material={mats.burgundy}>
-        <boxGeometry args={[0.36, 0.28, 0.34]} />
-      </mesh>
-      <mesh position={[-0.35, 1.3, 0.22]} material={mats.brass}>
-        <cylinderGeometry args={[0.12, 0.15, 0.24, 8]} />
-      </mesh>
-      <mesh position={[0.45, 1.28, 0.18]} material={mats.shutterGreen}>
-        <boxGeometry args={[0.42, 0.22, 0.32]} />
-      </mesh>
-      <mesh position={[1.0, 1.34, 0.12]}>
-        <boxGeometry args={[0.28, 0.32, 0.28]} />
-        <meshStandardMaterial color={seed % 2 === 0 ? '#a87c3e' : '#7b2a30'} roughness={0.6} />
-      </mesh>
-
-      {/* Subtle warm bulb hanging under canopy */}
-      <mesh position={[0, 2.15, 0]} material={mats.lanternGlow}>
-        <sphereGeometry args={[0.09, 8, 8]} />
-      </mesh>
+      <mesh geometry={PROP_TORUS} position={[0, 0.65, 0.78]} material={mats.pine} />
+      <mesh geometry={PROP_BOX} position={[-0.85, 1.32, 0.15]} scale={[0.36, 0.28, 0.34]} material={mats.burgundy} />
+      <mesh geometry={PROP_CYL} position={[-0.35, 1.3, 0.22]} scale={[0.13, 0.24, 0.13]} material={mats.brass} />
+      <mesh geometry={PROP_BOX} position={[0.45, 1.28, 0.18]} scale={[0.42, 0.22, 0.32]} material={mats.shutterGreen} />
+      <mesh geometry={PROP_BOX} position={[1.0, 1.34, 0.12]} scale={[0.28, 0.32, 0.28]} material={seed % 2 === 0 ? mats.hay : mats.santaRed} />
+      <mesh geometry={PROP_SPHERE} position={[0, 2.15, 0]} scale={0.09} material={mats.lanternGlow} />
     </group>
   );
 }
@@ -167,18 +126,10 @@ export function ParkBench({
   const mats = useMemo(() => getMaterials(), []);
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.45, 0]} material={mats.timber} castShadow receiveShadow>
-        <boxGeometry args={[1.9, 0.08, 0.52]} />
-      </mesh>
-      <mesh position={[0, 0.82, -0.22]} rotation={[-0.18, 0, 0]} material={mats.timber} castShadow>
-        <boxGeometry args={[1.9, 0.42, 0.07]} />
-      </mesh>
-      <mesh position={[-0.78, 0.23, 0]} material={mats.iron} castShadow>
-        <boxGeometry args={[0.09, 0.46, 0.48]} />
-      </mesh>
-      <mesh position={[0.78, 0.23, 0]} material={mats.iron} castShadow>
-        <boxGeometry args={[0.09, 0.46, 0.48]} />
-      </mesh>
+      <mesh geometry={PROP_BOX} position={[0, 0.45, 0]} scale={[1.9, 0.08, 0.52]} material={mats.timber} castShadow receiveShadow />
+      <mesh geometry={PROP_BOX} position={[0, 0.82, -0.22]} rotation={[-0.18, 0, 0]} scale={[1.9, 0.42, 0.07]} material={mats.timber} />
+      <mesh geometry={PROP_BOX} position={[-0.78, 0.23, 0]} scale={[0.09, 0.46, 0.48]} material={mats.iron} />
+      <mesh geometry={PROP_BOX} position={[0.78, 0.23, 0]} scale={[0.09, 0.46, 0.48]} material={mats.iron} />
     </group>
   );
 }
@@ -196,9 +147,7 @@ export function CandyCane({
   const mats = useMemo(() => getMaterials(), []);
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      <mesh position={[0, 0.9, 0]} material={mats.candyStripe} castShadow>
-        <cylinderGeometry args={[0.1, 0.1, 1.8, 10]} />
-      </mesh>
+      <mesh geometry={PROP_CYL} position={[0, 0.9, 0]} scale={[0.1, 1.8, 0.1]} material={mats.candyStripe} castShadow />
       <mesh position={[0.24, 1.8, 0]} rotation={[0, 0, 0]} material={mats.candyStripe}>
         <torusGeometry args={[0.24, 0.1, 8, 14, Math.PI]} />
       </mesh>
@@ -234,7 +183,6 @@ export function Campfire({
 
   return (
     <group position={position} scale={scale}>
-      {/* Stone ring */}
       {Array.from({ length: 8 }).map((_, i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
@@ -243,21 +191,13 @@ export function Campfire({
           </mesh>
         );
       })}
-      {/* Crossed logs */}
-      <mesh position={[0, 0.14, 0]} rotation={[0, 0.5, Math.PI / 2]} material={mats.timberDark}>
-        <cylinderGeometry args={[0.09, 0.11, 1.0, 6]} />
-      </mesh>
-      <mesh position={[0, 0.14, 0]} rotation={[0, -0.5, Math.PI / 2]} material={mats.timberDark}>
-        <cylinderGeometry args={[0.09, 0.11, 1.0, 6]} />
-      </mesh>
-      {/* Flame cones */}
+      <mesh geometry={PROP_CYL} position={[0, 0.14, 0]} rotation={[0, 0.5, Math.PI / 2]} scale={[0.1, 1.0, 0.1]} material={mats.timberDark} />
+      <mesh geometry={PROP_CYL} position={[0, 0.14, 0]} rotation={[0, -0.5, Math.PI / 2]} scale={[0.1, 1.0, 0.1]} material={mats.timberDark} />
       <group ref={flameRef} position={[0, 0.2, 0]}>
-        <mesh position={[0, 0.36, 0]}>
-          <coneGeometry args={[0.32, 0.85, 7]} />
+        <mesh geometry={PROP_CONE} position={[0, 0.36, 0]} scale={[0.32, 0.85, 0.32]}>
           <meshBasicMaterial color="#ff7f2a" transparent opacity={0.9} />
         </mesh>
-        <mesh position={[0, 0.28, 0]}>
-          <coneGeometry args={[0.19, 0.58, 6]} />
+        <mesh geometry={PROP_CONE} position={[0, 0.28, 0]} scale={[0.19, 0.58, 0.19]}>
           <meshBasicMaterial color="#ffe085" transparent opacity={0.95} />
         </mesh>
       </group>
@@ -291,9 +231,7 @@ export function SnowBoulder({
       <mesh position={[0, 0.35, 0]} scale={[1.2, 0.72, 0.95]} material={mats.stoneDark} castShadow receiveShadow>
         <dodecahedronGeometry args={[0.85, 1]} />
       </mesh>
-      <mesh position={[0, 0.66, 0]} scale={[1.02, 0.38, 0.82]} material={mats.snowRoof} receiveShadow>
-        <sphereGeometry args={[0.76, 10, 8]} />
-      </mesh>
+      <mesh geometry={PROP_SPHERE} position={[0, 0.66, 0]} scale={[0.78, 0.29, 0.62]} material={mats.snowRoof} receiveShadow />
     </group>
   );
 }
@@ -317,18 +255,10 @@ export function FenceSegment({
 
   return (
     <group position={[midX, midY, midZ]} rotation={[0, rotY, 0]}>
-      <mesh position={[-len / 2, 0.55, 0]} material={mats.timberDark} castShadow>
-        <boxGeometry args={[0.14, 1.15, 0.14]} />
-      </mesh>
-      <mesh position={[len / 2, 0.55, 0]} material={mats.timberDark} castShadow>
-        <boxGeometry args={[0.14, 1.15, 0.14]} />
-      </mesh>
-      <mesh position={[0, 0.88, 0]} material={mats.timber} castShadow>
-        <boxGeometry args={[len, 0.1, 0.08]} />
-      </mesh>
-      <mesh position={[0, 0.45, 0]} material={mats.timber} castShadow>
-        <boxGeometry args={[len, 0.1, 0.08]} />
-      </mesh>
+      <mesh geometry={PROP_BOX} position={[-len / 2, 0.55, 0]} scale={[0.14, 1.15, 0.14]} material={mats.timberDark} />
+      <mesh geometry={PROP_BOX} position={[len / 2, 0.55, 0]} scale={[0.14, 1.15, 0.14]} material={mats.timberDark} />
+      <mesh geometry={PROP_BOX} position={[0, 0.88, 0]} scale={[len, 0.1, 0.08]} material={mats.timber} />
+      <mesh geometry={PROP_BOX} position={[0, 0.45, 0]} scale={[len, 0.1, 0.08]} material={mats.timber} />
     </group>
   );
 }

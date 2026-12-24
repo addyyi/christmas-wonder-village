@@ -3,12 +3,13 @@ import { getMaterials } from '../textures';
 import { AlpineHouse } from '../assets/AlpineHouse';
 import { ChristmasTree } from '../assets/ChristmasTree';
 import { FenceSegment, MarketStall, ParkBench, StreetLantern } from '../assets/Props';
+import { SantaClausNPC } from '../assets/Characters';
 import { getTerrainHeight } from '../worldData';
 
 /**
  * Location 1: Village Entrance Archway (Ref 02) + Christmas Town Square (Ref 03)
- * Central landmark plaza with Clocktower Town Hall, Christmas Tree, market booths,
- * alpine cottages, notice board, benches, and warm Victorian lanterns.
+ * Central landmark plaza with Clocktower Town Hall, Christmas Tree, Santa Claus,
+ * market booths, alpine cottages, notice board, benches, and warm Victorian lanterns.
  */
 export function TownSquare() {
   const mats = useMemo(() => getMaterials(), []);
@@ -17,6 +18,9 @@ export function TownSquare() {
     <group name="location_town_square">
       {/* Central interactive Christmas Tree */}
       <ChristmasTree />
+
+      {/* Animated Santa Claus greeting visitors in Town Square */}
+      <SantaClausNPC position={[3.6, 0, 4.5]} />
 
       {/* Grand Clocktower Town Hall directly north of Town Square */}
       <group position={[0, getTerrainHeight(0, -24), -24]} name="clocktower_hall">
@@ -164,9 +168,8 @@ export function TownSquare() {
         <mesh position={[0, 1.45, 0]} material={mats.timber} castShadow>
           <boxGeometry args={[1.88, 1.25, 0.14]} />
         </mesh>
-        <mesh position={[0, 1.45, 0.08]}>
+        <mesh position={[0, 1.45, 0.08]} material={mats.parchment}>
           <planeGeometry args={[1.6, 0.96]} />
-          <meshStandardMaterial color="#d8cbb2" roughness={0.9} />
         </mesh>
         <mesh position={[0, 2.25, 0]} rotation={[0.25, 0, 0]} material={mats.snowRoof}>
           <boxGeometry args={[2.35, 0.18, 0.72]} />

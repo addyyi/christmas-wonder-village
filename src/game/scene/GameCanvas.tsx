@@ -1,7 +1,6 @@
 import { Component, ReactNode, Suspense, useEffect } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS } from '../types';
 import { useGameStore } from '../store';
 import { Terrain } from './Terrain';
 import { LightingSystem } from './LightingSystem';
@@ -16,16 +15,32 @@ import { SantasWorkshop } from '../locations/SantasWorkshop';
 import { CandyCaneStreet } from '../locations/CandyCaneStreet';
 import { FrozenLake } from '../locations/FrozenLake';
 import { SantasLanding } from '../locations/SantasLanding';
+import { HistoryMuseum, SantasHouse } from '../locations/MuseumAndHouse';
+
+function PerfProbe() {
+  const { gl } = useThree();
+  useFrame(() => {
+    const info = gl.info;
+    (window as unknown as Record<string, unknown>).__CWV_PERF__ = {
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+    };
+  });
+  return null;
+}
 
 function ReadyNotifier() {
   const setLoading = useGameStore((s) => s.setLoading);
   const setScreen = useGameStore((s) => s.setScreen);
 
   useEffect(() => {
-    let pct = 20;
+    let pct = 25;
     setLoading(pct, 'Generating snow-covered alpine valley...');
     const timer = window.setInterval(() => {
-      pct += 28;
+      pct += 26;
       if (pct >= 100) {
         window.clearInterval(timer);
         setLoading(100, 'Wonder Village ready');
@@ -33,16 +48,16 @@ function ReadyNotifier() {
           if (useGameStore.getState().screen === 'loading') {
             setScreen('menu');
           }
-        }, 250);
+        }, 200);
       } else {
         setLoading(
           pct,
           pct < 60
-            ? 'Illuminating Town Square and cottages...'
-            : 'Preparing snowfall and reindeer stable...'
+            ? 'Illuminating Town Square, Museum and cottages...'
+            : 'Preparing Santa, elves, snowfall and reindeer...'
         );
       }
-    }, 180);
+    }, 150);
     return () => window.clearInterval(timer);
   }, [setLoading, setScreen]);
 
@@ -63,6 +78,9 @@ class SceneErrorBoundary extends Component<
         <div className="cwv-error-screen">
           <h2>3D Scene Unavailable</h2>
           <p>{this.state.message || 'WebGL failed to initialize in this browser.'}</p>
+          <p style={{ fontSize: '0.82rem', opacity: 0.72 }}>
+            Try enabling hardware acceleration or switching to a WebGL-capable browser.
+          </p>
         </div>
       );
     }
@@ -71,31 +89,32 @@ class SceneErrorBoundary extends Component<
 }
 
 export function GameCanvas() {
-  const quality = useGameStore((s) => s.graphicsQuality);
-  const preset = GRAPHICS_PRESETS[quality];
+  const graphics = useGameStore((s) => s.graphics);
+  const clampedDpr = Math.max(0.65, Math.min(1.75, graphics.resolutionScale));
 
   return (
     <SceneErrorBoundary>
       <div className="cwv-canvas-wrap">
         <Canvas
-          shadows={preset.shadows}
-          dpr={preset.dpr}
+          shadows={graphics.shadowsEnabled}
+          dpr={clampedDpr}
           camera={{ fov: 50, near: 0.25, far: 300, position: [6, 8, 34] }}
           gl={{
-            antialias: quality !== 'low',
+            antialias: graphics.quality !== 'low',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: 1.12,
             powerPreference: 'high-performance',
           }}
         >
-          <color attach="background" args={['#132238']} />
           <Suspense fallback={null}>
             <LightingSystem />
             <Terrain />
             <PineVegetation />
 
-            {/* Five Interconnected Village Locations + Entrance */}
+            {/* Seven Interconnected Village Locations + Entrance */}
             <TownSquare />
+            <HistoryMuseum />
+            <SantasHouse />
             <SantasWorkshop />
             <CandyCaneStreet />
             <FrozenLake />
@@ -107,6 +126,7 @@ export function GameCanvas() {
             <PlayerController />
             <FollowCamera />
             <Snowfall />
+            <PerfProbe />
             <ReadyNotifier />
           </Suspense>
         </Canvas>

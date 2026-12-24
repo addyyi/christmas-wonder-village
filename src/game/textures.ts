@@ -33,6 +33,7 @@ export interface MaterialLibrary {
   snow: THREE.MeshStandardMaterial;
   snowRoof: THREE.MeshStandardMaterial;
   road: THREE.MeshStandardMaterial;
+  roadEntrance: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
   stoneDark: THREE.MeshStandardMaterial;
   timber: THREE.MeshStandardMaterial;
@@ -41,16 +42,23 @@ export interface MaterialLibrary {
   plaster: THREE.MeshStandardMaterial;
   halfTimber: THREE.MeshStandardMaterial;
   ice: THREE.MeshPhysicalMaterial;
+  icicle: THREE.MeshStandardMaterial;
+  smoke: THREE.MeshBasicMaterial;
   iron: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
   pine: THREE.MeshStandardMaterial;
   pineDark: THREE.MeshStandardMaterial;
   shutterGreen: THREE.MeshStandardMaterial;
   burgundy: THREE.MeshStandardMaterial;
+  santaRed: THREE.MeshStandardMaterial;
+  elfGreen: THREE.MeshStandardMaterial;
+  furWhite: THREE.MeshStandardMaterial;
+  parchment: THREE.MeshStandardMaterial;
   windowLit: THREE.MeshStandardMaterial;
   windowWarmBright: THREE.MeshStandardMaterial;
   lanternGlow: THREE.MeshStandardMaterial;
   candyStripe: THREE.MeshStandardMaterial;
+  hay: THREE.MeshStandardMaterial;
   dispose: () => void;
 }
 
@@ -397,9 +405,15 @@ export function getMaterials(): MaterialLibrary {
 
   const snowTex = createSnowTextures();
   const cobbleTex = createCobbleTextures();
+  const cobbleEntranceMap = cobbleTex.map.clone();
+  cobbleEntranceMap.needsUpdate = true;
+  cobbleEntranceMap.repeat.set(2.2, 13.5);
+  const cobbleEntranceBump = cobbleTex.bumpMap.clone();
+  cobbleEntranceBump.needsUpdate = true;
+  cobbleEntranceBump.repeat.set(2.2, 13.5);
   const stoneTex = createStoneTextures();
-  const timberTex = createWoodTextures([92, 67, 48], 2, 2);
-  const plankTex = createWoodTextures([108, 82, 60], 3, 2);
+  const timberTex = createWoodTextures([98, 72, 52], 2, 2);
+  const plankTex = createWoodTextures([114, 86, 62], 3, 2);
   const halfTimberTex = createHalfTimberTexture();
   const iceTex = createIceTextures();
   const windowTex = createWindowTexture();
@@ -410,6 +424,8 @@ export function getMaterials(): MaterialLibrary {
     snowTex.bumpMap,
     cobbleTex.map,
     cobbleTex.bumpMap,
+    cobbleEntranceMap,
+    cobbleEntranceBump,
     stoneTex.map,
     stoneTex.bumpMap,
     timberTex.map,
@@ -433,7 +449,7 @@ export function getMaterials(): MaterialLibrary {
       metalness: 0.02,
     }),
     snowRoof: new THREE.MeshStandardMaterial({
-      color: '#e1eaf2',
+      color: '#e3ecf5',
       bumpMap: snowTex.bumpMap,
       bumpScale: 0.08,
       roughness: 0.82,
@@ -444,8 +460,16 @@ export function getMaterials(): MaterialLibrary {
       map: cobbleTex.map,
       bumpMap: cobbleTex.bumpMap,
       bumpScale: 0.09,
-      roughness: 0.65,
-      metalness: 0.08,
+      roughness: 0.68,
+      metalness: 0.06,
+    }),
+    roadEntrance: new THREE.MeshStandardMaterial({
+      color: '#c8d2dc',
+      map: cobbleEntranceMap,
+      bumpMap: cobbleEntranceBump,
+      bumpScale: 0.09,
+      roughness: 0.68,
+      metalness: 0.06,
     }),
     stone: new THREE.MeshStandardMaterial({
       color: '#9aa0a8',
@@ -506,42 +530,80 @@ export function getMaterials(): MaterialLibrary {
       clearcoat: 0.7,
       clearcoatRoughness: 0.14,
     }),
+    icicle: new THREE.MeshStandardMaterial({
+      color: '#d4e8f7',
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.14,
+      metalness: 0.08,
+    }),
+    smoke: new THREE.MeshBasicMaterial({
+      color: '#c2d0de',
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
     iron: new THREE.MeshStandardMaterial({
       color: '#252930',
       roughness: 0.48,
       metalness: 0.82,
     }),
     brass: new THREE.MeshStandardMaterial({
-      color: '#cda65c',
-      roughness: 0.3,
+      color: '#d4ae62',
+      roughness: 0.28,
       metalness: 0.88,
     }),
     pine: new THREE.MeshStandardMaterial({
-      color: '#243c30',
+      color: '#244233',
       roughness: 0.92,
       metalness: 0.0,
     }),
     pineDark: new THREE.MeshStandardMaterial({
-      color: '#192b22',
+      color: '#193025',
       roughness: 0.94,
       metalness: 0.0,
     }),
     shutterGreen: new THREE.MeshStandardMaterial({
-      color: '#2f4d3d',
+      color: '#2f5240',
       roughness: 0.8,
       metalness: 0.04,
     }),
     burgundy: new THREE.MeshStandardMaterial({
-      color: '#6f1f26',
+      color: '#762129',
       roughness: 0.65,
       metalness: 0.08,
+    }),
+    santaRed: new THREE.MeshStandardMaterial({
+      color: '#a62028',
+      roughness: 0.72,
+      metalness: 0.04,
+    }),
+    elfGreen: new THREE.MeshStandardMaterial({
+      color: '#275c3e',
+      roughness: 0.78,
+      metalness: 0.04,
+    }),
+    furWhite: new THREE.MeshStandardMaterial({
+      color: '#ece9e4',
+      roughness: 0.96,
+      metalness: 0.0,
+    }),
+    parchment: new THREE.MeshStandardMaterial({
+      color: '#e0d3bc',
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    hay: new THREE.MeshStandardMaterial({
+      color: '#b99652',
+      roughness: 0.95,
+      metalness: 0.0,
     }),
     windowLit: new THREE.MeshStandardMaterial({
       color: '#ffcf86',
       map: windowTex,
       emissive: '#f5a542',
       emissiveMap: windowTex,
-      emissiveIntensity: 1.15,
+      emissiveIntensity: 1.25,
       roughness: 0.25,
       metalness: 0.1,
     }),
