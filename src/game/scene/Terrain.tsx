@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
 import {
@@ -141,6 +141,24 @@ export function Terrain() {
     [mats]
   );
 
+  // Single InstancedMesh for all 24 mountain peaks (24 draw calls -> 1 draw call!)
+  const mountainRef = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = mountainRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < mountainPeaks.length; i++) {
+      const p = mountainPeaks[i];
+      dummy.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(p.scale[0], p.scale[1], p.scale[2]);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [mountainPeaks]);
+
   useEffect(() => {
     return () => {
       terrainGeo.dispose();
@@ -162,7 +180,7 @@ export function Terrain() {
         material={mats.road}
         receiveShadow
       >
-        <ringGeometry args={[3.1, 13.1, 40]} />
+        <ringGeometry args={[3.1, 13.1, 36]} />
       </mesh>
 
       {/* Entrance cobblestone spine with aspect-corrected square stones */}
@@ -183,7 +201,7 @@ export function Terrain() {
         receiveShadow
         name="frozen_lake_ice"
       >
-        <circleGeometry args={[14.8, 40]} />
+        <circleGeometry args={[14.8, 36]} />
       </mesh>
 
       {/* Creek frozen ribbon from Workshop past bridge into Frozen Lake */}
@@ -196,19 +214,12 @@ export function Terrain() {
         <planeGeometry args={[5.8, 72]} />
       </mesh>
 
-      {/* Broad snow-draped alpine mountain amphitheatre */}
-      <group name="alpine_mountains">
-        {mountainPeaks.map((p, idx) => (
-          <mesh
-            key={idx}
-            geometry={mountainGeo}
-            material={mountainMat}
-            position={p.pos}
-            rotation={[0, p.rotY, 0]}
-            scale={p.scale}
-          />
-        ))}
-      </group>
+      {/* Broad snow-draped alpine mountain amphitheatre (single InstancedMesh) */}
+      <instancedMesh
+        ref={mountainRef}
+        args={[mountainGeo, mountainMat, mountainPeaks.length]}
+        name="alpine_mountains"
+      />
     </group>
   );
 }

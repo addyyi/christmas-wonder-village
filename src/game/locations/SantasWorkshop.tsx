@@ -171,7 +171,9 @@ export function SantasWorkshop() {
 
       {/* --- WALKABLE INTERIOR PROPS (Reference 05) --- */}
       {/* Warm hanging interior light */}
-      <pointLight position={[0, 4.2, 0]} color="#ffb95c" intensity={22} distance={14} decay={1.6} />
+      {doorOpen && (
+        <pointLight position={[0, 4.2, 0]} color="#ffb95c" intensity={22} distance={14} decay={1.6} />
+      )}
 
       {/* Stone hearth fireplace along back-left wall */}
       <group position={[-3.8, 0.16, -3.55]}>

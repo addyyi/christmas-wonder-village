@@ -139,7 +139,9 @@ export function HistoryMuseum() {
       </mesh>
 
       {/* === WALKABLE INTERIOR EXHIBITS === */}
-      <pointLight position={[0, 3.9, 0]} color="#ffe0a3" intensity={18} distance={13} decay={1.6} />
+      {doorOpen && (
+        <pointLight position={[0, 3.9, 0]} color="#ffe0a3" intensity={18} distance={13} decay={1.6} />
+      )}
 
       {/* Central gilded Star of Bethlehem / Timeline Pedestal */}
       <group position={[0, 0.16, -0.4]}>
@@ -336,7 +338,9 @@ export function SantasHouse() {
       </group>
 
       {/* === WALKABLE INTERIOR FURNISHINGS === */}
-      <pointLight position={[0, 3.5, 0]} color="#ffc06a" intensity={18} distance={11} decay={1.6} />
+      {doorOpen && (
+        <pointLight position={[0, 3.5, 0]} color="#ffc06a" intensity={18} distance={11} decay={1.6} />
+      )}
 
       {/* Roaring Stone Hearth Fireplace along back wall */}
       <group position={[0, 0.16, -2.55]}>

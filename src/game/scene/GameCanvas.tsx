@@ -1,4 +1,4 @@
-import { Component, ReactNode, Suspense, useEffect } from 'react';
+import { Component, ReactNode, Suspense, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useGameStore } from '../store';
@@ -20,15 +20,65 @@ import { HistoryMuseum, SantasHouse } from '../locations/MuseumAndHouse';
 
 function PerfProbe() {
   const { gl } = useThree();
-  useFrame(() => {
+  const perfRef = useRef({ calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, fps: 60 });
+  const frameRef = useRef(0);
+  const accumRef = useRef(0);
+
+  useFrame((_, delta) => {
+    frameRef.current++;
+    accumRef.current += delta;
+    if (frameRef.current < 30) return;
+    const avgDt = accumRef.current / frameRef.current;
     const info = gl.info;
-    (window as unknown as Record<string, unknown>).__CWV_PERF__ = {
-      calls: info.render.calls,
-      triangles: info.render.triangles,
-      geometries: info.memory.geometries,
-      textures: info.memory.textures,
-      programs: info.programs?.length ?? 0,
-    };
+    const p = perfRef.current;
+    p.calls = info.render.calls;
+    p.triangles = info.render.triangles;
+    p.geometries = info.memory.geometries;
+    p.textures = info.memory.textures;
+    p.programs = info.programs?.length ?? 0;
+    p.fps = avgDt > 0 ? Math.round(1 / avgDt) : 60;
+    (window as unknown as Record<string, unknown>).__CWV_PERF__ = p;
+    frameRef.current = 0;
+    accumRef.current = 0;
+  });
+  return null;
+}
+
+/**
+ * Smoothly lowers internal canvas DPR if frame times slip below ~44 FPS and
+ * restores up to the user's configured resolutionScale when comfortably at ~56+ FPS.
+ */
+function AdaptiveDpr({ targetDpr }: { targetDpr: number }) {
+  const { setDpr, gl } = useThree();
+  const accumRef = useRef(0);
+  const framesRef = useRef(0);
+  const curDprRef = useRef(targetDpr);
+
+  useEffect(() => {
+    curDprRef.current = targetDpr;
+    setDpr(targetDpr);
+  }, [targetDpr, setDpr]);
+
+  useFrame((_, delta) => {
+    if (delta > 0.25) return;
+    accumRef.current += delta;
+    framesRef.current++;
+    if (framesRef.current < 45) return;
+    const fps = framesRef.current / accumRef.current;
+    accumRef.current = 0;
+    framesRef.current = 0;
+
+    let next = curDprRef.current;
+    if (fps < 44 && next > 0.72) {
+      next = Math.max(0.72, next - 0.1);
+    } else if (fps > 56 && next < targetDpr) {
+      next = Math.min(targetDpr, next + 0.05);
+    }
+    if (Math.abs(next - curDprRef.current) >= 0.04) {
+      curDprRef.current = next;
+      setDpr(next);
+      gl.setPixelRatio(next);
+    }
   });
   return null;
 }
@@ -102,6 +152,7 @@ export function GameCanvas() {
           camera={{ fov: 50, near: 0.25, far: 300, position: [6, 8, 34] }}
           gl={{
             antialias: graphics.quality !== 'low',
+            stencil: false,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.12,
             powerPreference: 'high-performance',
@@ -128,6 +179,7 @@ export function GameCanvas() {
             <FollowCamera />
             <Snowfall />
             <AtmosphereFX />
+            <AdaptiveDpr targetDpr={clampedDpr} />
             <PerfProbe />
             <ReadyNotifier />
           </Suspense>

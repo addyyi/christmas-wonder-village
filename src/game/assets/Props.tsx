@@ -11,6 +11,22 @@ const PROP_SPHERE = new THREE.SphereGeometry(1, 6, 6);
 const PROP_CONE = new THREE.ConeGeometry(1, 1, 6);
 const PROP_TORUS = new THREE.TorusGeometry(0.24, 0.065, 6, 12);
 
+const DIMMED_GLASS_MAT = new THREE.MeshStandardMaterial({
+  color: '#424c5c',
+  emissive: '#000000',
+  emissiveIntensity: 0,
+  roughness: 0.4,
+});
+const LIT_GLASS_MAT = new THREE.MeshStandardMaterial({
+  color: '#ffe6b0',
+  emissive: '#ffb84d',
+  emissiveIntensity: 2.2,
+  roughness: 0.2,
+});
+const CAMPFIRE_STONE_GEO = new THREE.DodecahedronGeometry(0.19, 0);
+const FLAME_OUTER_MAT = new THREE.MeshBasicMaterial({ color: '#ff7f2a', transparent: true, opacity: 0.9 });
+const FLAME_INNER_MAT = new THREE.MeshBasicMaterial({ color: '#ffe085', transparent: true, opacity: 0.95 });
+
 /** Cast-iron Victorian alpine street lamp post with warm lantern glow */
 export function StreetLantern({
   position,
@@ -28,22 +44,21 @@ export function StreetLantern({
     lanternId ? s.toggledLanternIds.includes(lanternId) : false
   );
   const treeLit = useGameStore((s) => s.treeLit);
+  const highLights = useGameStore((s) => s.graphicsQuality === 'high');
 
   return (
     <group position={position}>
       <mesh geometry={PROP_CYL} position={[0, 0.22, 0]} scale={[0.26, 0.44, 0.26]} material={mats.stoneDark} />
-      <mesh geometry={PROP_CYL} position={[0, height / 2, 0]} scale={[0.08, height, 0.08]} material={mats.iron} castShadow />
+      <mesh geometry={PROP_CYL} position={[0, height / 2, 0]} scale={[0.08, height, 0.08]} material={mats.iron} />
       <mesh geometry={PROP_CYL} position={[0, height - 0.1, 0]} scale={[0.14, 0.18, 0.14]} material={mats.iron} />
-      <mesh geometry={PROP_CYL} position={[0, height + 0.18, 0]} scale={[0.19, 0.44, 0.19]}>
-        <meshStandardMaterial
-          color={dimmed ? '#424c5c' : '#ffe6b0'}
-          emissive={dimmed ? '#000000' : '#ffb84d'}
-          emissiveIntensity={dimmed ? 0 : treeLit ? 2.8 : 2.1}
-          roughness={0.2}
-        />
-      </mesh>
+      <mesh
+        geometry={PROP_CYL}
+        position={[0, height + 0.18, 0]}
+        scale={[0.19, 0.44, 0.19]}
+        material={dimmed ? DIMMED_GLASS_MAT : LIT_GLASS_MAT}
+      />
       <mesh geometry={PROP_CONE} position={[0, height + 0.46, 0]} scale={[0.28, 0.26, 0.28]} material={mats.iron} />
-      {withLight && !dimmed && (
+      {withLight && highLights && !dimmed && (
         <pointLight
           position={[0, height + 0.18, 0]}
           color="#ffb757"
@@ -168,6 +183,7 @@ export function Campfire({
   const mats = useMemo(() => getMaterials(), []);
   const flameRef = useRef<THREE.Group>(null);
   const lightRef = useRef<THREE.PointLight>(null);
+  const highLights = useGameStore((s) => s.graphicsQuality === 'high');
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -186,22 +202,16 @@ export function Campfire({
       {Array.from({ length: 8 }).map((_, i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
-          <mesh key={i} position={[Math.cos(a) * 0.58, 0.12, Math.sin(a) * 0.58]} material={mats.stoneDark}>
-            <dodecahedronGeometry args={[0.19, 0]} />
-          </mesh>
+          <mesh key={i} geometry={CAMPFIRE_STONE_GEO} position={[Math.cos(a) * 0.58, 0.12, Math.sin(a) * 0.58]} material={mats.stoneDark} />
         );
       })}
       <mesh geometry={PROP_CYL} position={[0, 0.14, 0]} rotation={[0, 0.5, Math.PI / 2]} scale={[0.1, 1.0, 0.1]} material={mats.timberDark} />
       <mesh geometry={PROP_CYL} position={[0, 0.14, 0]} rotation={[0, -0.5, Math.PI / 2]} scale={[0.1, 1.0, 0.1]} material={mats.timberDark} />
       <group ref={flameRef} position={[0, 0.2, 0]}>
-        <mesh geometry={PROP_CONE} position={[0, 0.36, 0]} scale={[0.32, 0.85, 0.32]}>
-          <meshBasicMaterial color="#ff7f2a" transparent opacity={0.9} />
-        </mesh>
-        <mesh geometry={PROP_CONE} position={[0, 0.28, 0]} scale={[0.19, 0.58, 0.19]}>
-          <meshBasicMaterial color="#ffe085" transparent opacity={0.95} />
-        </mesh>
+        <mesh geometry={PROP_CONE} position={[0, 0.36, 0]} scale={[0.32, 0.85, 0.32]} material={FLAME_OUTER_MAT} />
+        <mesh geometry={PROP_CONE} position={[0, 0.28, 0]} scale={[0.19, 0.58, 0.19]} material={FLAME_INNER_MAT} />
       </group>
-      {withLight && (
+      {withLight && highLights && (
         <pointLight
           ref={lightRef}
           position={[0, 0.85, 0]}

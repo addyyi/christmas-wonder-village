@@ -244,13 +244,14 @@ export function LightingSystem() {
         color={p.keyColor}
         castShadow={shadowsEnabled}
         shadow-mapSize={[shadowResolution, shadowResolution]}
-        shadow-camera-near={10}
-        shadow-camera-far={175}
-        shadow-camera-left={-62}
-        shadow-camera-right={62}
-        shadow-camera-top={62}
-        shadow-camera-bottom={-62}
-        shadow-bias={-0.0005}
+        shadow-camera-near={12}
+        shadow-camera-far={165}
+        shadow-camera-left={-50}
+        shadow-camera-right={50}
+        shadow-camera-top={50}
+        shadow-camera-bottom={-50}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
       />
 
       {/* Cool rear rim light for depth separation */}

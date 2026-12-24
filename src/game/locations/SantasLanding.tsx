@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getMaterials } from '../textures';
+import { useGameStore } from '../store';
 import { getTerrainHeight } from '../worldData';
 import { FenceSegment, StreetLantern } from '../assets/Props';
 import { ChristmasElfNPC } from '../assets/Characters';
@@ -14,6 +15,7 @@ import { ChristmasElfNPC } from '../assets/Characters';
  */
 export function SantasLanding() {
   const mats = useMemo(() => getMaterials(), []);
+  const highLights = useGameStore((s) => s.graphicsQuality === 'high');
   const baseY = getTerrainHeight(36, -24);
 
   return (
@@ -98,7 +100,9 @@ export function SantasLanding() {
         <mesh position={[0, 2.8, 3.25]} material={mats.lanternGlow}>
           <boxGeometry args={[0.28, 0.36, 0.28]} />
         </mesh>
-        <pointLight position={[0, 2.8, 3.8]} color="#ffbb5c" intensity={12} distance={14} decay={2} />
+        {highLights && (
+          <pointLight position={[0, 2.8, 3.8]} color="#ffbb5c" intensity={12} distance={14} decay={2} />
+        )}
       </group>
 
       {/* Golden hay bales (shared material) */}
@@ -150,6 +154,7 @@ function SantasSleigh({
     return s;
   }, []);
 
+  const highLights = useGameStore((s) => s.graphicsQuality === 'high');
   return (
     <group position={position} rotation={[0, rotationY, 0]} name="santas_sleigh">
       {/* Ornate curved brass runners */}
@@ -202,7 +207,9 @@ function SantasSleigh({
           </mesh>
         </group>
       ))}
-      <pointLight position={[1.15, 1.8, 0]} color="#ffbe60" intensity={10} distance={10} decay={2} />
+      {highLights && (
+        <pointLight position={[1.15, 1.8, 0]} color="#ffbe60" intensity={10} distance={10} decay={2} />
+      )}
     </group>
   );
 }
