@@ -1484,3 +1484,58 @@ kbd {
     display: none;
   }
 }
+
+/* ================= V3 UPGRADE: CHAPTER, CAMERA PILL & DIALOGUE CHOICES ================= */
+.cwv-chapter-pill {
+  max-width: 280px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--cwv-gold-dim);
+  background: rgba(11, 20, 34, 0.72);
+  color: #e6dcc4;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+}
+
+.cwv-cam-pill {
+  width: auto !important;
+  padding: 0 10px !important;
+  gap: 5px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cwv-cam-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cwv-gold-bright);
+}
+
+.cwv-dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.cwv-choice-btn {
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(223, 190, 120, 0.38);
+  background: rgba(24, 41, 66, 0.72);
+  color: var(--cwv-gold-bright);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.cwv-choice-btn:hover {
+  background: rgba(38, 61, 96, 0.92);
+  border-color: var(--cwv-gold);
+  transform: translateX(2px);
+}
+

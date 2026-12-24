@@ -1,6 +1,6 @@
-import { BookOpen, Gift, MapPin, Pause, Snowflake, Sun, Moon, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Eye, Gift, MapPin, Pause, Snowflake, Sun, Moon, Volume2, VolumeX } from 'lucide-react';
 import { audioEngine } from '../game/audio';
-import { getLocationMeta, useGameStore } from '../game/store';
+import { getLocationMeta, getStoryChapter, useGameStore } from '../game/store';
 import { TimeOfDayMode } from '../game/types';
 import { PRESENTS_DATA } from '../game/worldData';
 
@@ -10,8 +10,10 @@ export function GameHUD() {
   const screen = useGameStore((s) => s.screen);
   const currentLocationId = useGameStore((s) => s.currentLocationId);
   const collected = useGameStore((s) => s.collectedPresentIds);
+  const metNpcIds = useGameStore((s) => s.metNpcIds);
   const unlockedEntries = useGameStore((s) => s.unlockedEntryIds);
   const treeLit = useGameStore((s) => s.treeLit);
+  const cameraMode = useGameStore((s) => s.cameraMode);
   const activeInteractable = useGameStore((s) => s.activeInteractable);
   const infoModal = useGameStore((s) => s.infoModal);
   const dialogueModal = useGameStore((s) => s.dialogueModal);
@@ -26,11 +28,13 @@ export function GameHUD() {
   const openJournal = useGameStore((s) => s.openJournal);
   const updateAudio = useGameStore((s) => s.updateAudio);
   const setTimeOfDay = useGameStore((s) => s.setTimeOfDay);
+  const toggleCameraMode = useGameStore((s) => s.toggleCameraMode);
   const triggerInteract = useGameStore((s) => s.triggerInteract);
 
   if (screen !== 'playing') return null;
 
   const location = getLocationMeta(currentLocationId);
+  const chapter = getStoryChapter({ collectedPresentIds: collected, metNpcIds, treeLit });
   const totalPresents = PRESENTS_DATA.length;
   const pct = (collected.length / totalPresents) * 100;
   const muted = !audio.musicEnabled && !audio.sfxEnabled && !audio.ambientEnabled;
@@ -56,6 +60,7 @@ export function GameHUD() {
   };
 
   const isDay = timeOfDay === 'morning' || timeOfDay === 'afternoon';
+  const isFirstPerson = cameraMode === 'first-person';
 
   return (
     <div className="cwv-hud">
@@ -74,7 +79,7 @@ export function GameHUD() {
           <Gift size={18} className="cwv-gift-icon" />
           <div className="cwv-presents-content">
             <div className="cwv-presents-label">
-              PRESENTS: <strong>{collected.length}</strong> / {totalPresents}
+              GIFTS FOUND: <strong>{collected.length}/{totalPresents}</strong>
               <span className="cwv-sep">&bull;</span>
               LORE: <strong>{unlockedEntries.length}</strong>
             </div>
@@ -84,11 +89,29 @@ export function GameHUD() {
           </div>
         </div>
 
+        <div className="cwv-chapter-pill" title={chapter.title}>
+          {chapter.objective}
+        </div>
+
         {treeLit && <div className="cwv-lit-pill">&#10022; TREE ILLUMINATED</div>}
       </div>
 
       {/* Top-Right Compact Controls */}
       <div className="cwv-hud-top-right">
+        <button
+          type="button"
+          className="cwv-icon-btn cwv-cam-pill"
+          onClick={() => {
+            audioEngine.unlock();
+            audioEngine.playInteract();
+            toggleCameraMode();
+          }}
+          aria-label={`Switch camera mode. Current: ${cameraMode}`}
+          title={`Camera: ${isFirstPerson ? 'First-Person' : 'Third-Person'} (press V)`}
+        >
+          <Eye size={15} />
+          <span className="cwv-cam-tag">{isFirstPerson ? '1P' : '3P'}</span>
+        </button>
         <button
           type="button"
           className="cwv-icon-btn"
@@ -189,6 +212,28 @@ export function GameHUD() {
                 </p>
               ))}
             </div>
+            {dialogueModal.choices && dialogueModal.choices.length > 0 && (
+              <div className="cwv-dialogue-choices">
+                {dialogueModal.choices.map((choice, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className="cwv-choice-btn"
+                    onClick={() => {
+                      audioEngine.playInteract();
+                      setDialogueModal({
+                        ...dialogueModal,
+                        lines: choice.nextLines,
+                        entryId: choice.entryId ?? dialogueModal.entryId,
+                        choices: dialogueModal.choices?.filter((c) => c.label !== choice.label),
+                      });
+                    }}
+                  >
+                    &rsaquo; {choice.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="cwv-dialogue-actions">
               {dialogueModal.entryId && (
                 <button
@@ -246,13 +291,15 @@ export function GameHUD() {
       <div className="cwv-hud-hints">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
         <span className="cwv-sep">&bull;</span>
+        <span><kbd>SPACE</kbd> Jump</span>
+        <span className="cwv-sep">&bull;</span>
         <span><kbd>SHIFT</kbd> Sprint</span>
+        <span className="cwv-sep">&bull;</span>
+        <span><kbd>V</kbd> Camera</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>E</kbd> Interact</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>J</kbd> Journal</span>
-        <span className="cwv-sep">&bull;</span>
-        <span><kbd>DRAG</kbd> Look</span>
         <span className="cwv-sep">&bull;</span>
         <span><kbd>ESC</kbd> Pause</span>
       </div>

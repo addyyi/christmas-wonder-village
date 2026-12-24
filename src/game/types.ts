@@ -4,6 +4,8 @@ export type GraphicsQuality = 'low' | 'balanced' | 'high';
 
 export type TimeOfDayMode = 'morning' | 'afternoon' | 'evening' | 'night';
 
+export type CameraMode = 'third-person' | 'first-person';
+
 export type LocationId =
   | 'entrance'
   | 'town_square'
@@ -49,7 +51,11 @@ export type InteractionKind =
   | 'museum_door'
   | 'santas_house_door'
   | 'north_pole_post'
-  | 'mailbox';
+  | 'mailbox'
+  | 'toy_workbench'
+  | 'reindeer_feed'
+  | 'santas_desk'
+  | 'wishing_bell';
 
 export interface InteractableDef {
   id: string;
@@ -105,6 +111,7 @@ export interface GraphicsSettings {
   viewDistance: number; // 110 - 220
   reducedMotion: boolean;
   timeOfDay: TimeOfDayMode;
+  headBobEnabled: boolean;
 }
 
 export interface InfoModalContent {
@@ -115,12 +122,20 @@ export interface InfoModalContent {
   entryId?: string;
 }
 
+export interface DialogueChoice {
+  label: string;
+  nextLines: string[];
+  entryId?: string;
+  action?: 'open_journal' | 'reveal_hint' | 'close';
+}
+
 export interface DialogueModalContent {
   speaker: string;
   role: string;
   lines: string[];
   entryId?: string;
   badge?: string;
+  choices?: DialogueChoice[];
 }
 
 export interface ToastMessage {

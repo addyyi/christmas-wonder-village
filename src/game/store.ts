@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { PERSISTENCE_VERSION, progressPersistence } from './persistence';
 import {
   AudioSettings,
+  CameraMode,
   DialogueModalContent,
   GameScreen,
   GRAPHICS_PRESETS,
@@ -32,17 +33,26 @@ export interface GameState {
   graphicsQuality: GraphicsQuality;
   graphics: GraphicsSettings;
   audio: AudioSettings;
+  cameraMode: CameraMode;
   isPointerLocked: boolean;
+  showGiftHintsOnMap: boolean;
 
   currentLocationId: LocationId;
   visitedLocationIds: string[];
   collectedPresentIds: string[];
+  revealedGiftHintIds: string[];
   treeLit: boolean;
   treeCelebrationActive: boolean;
   workshopDoorOpen: boolean;
   museumDoorOpen: boolean;
   houseDoorOpen: boolean;
   toggledLanternIds: string[];
+
+  // Christmas simulator activities
+  toysCrafted: number;
+  reindeerFed: number;
+  deskInspected: boolean;
+  bellRungCount: number;
 
   unlockedEntryIds: string[];
   savedEntryIds: string[];
@@ -68,6 +78,9 @@ export interface GameState {
   setGraphicsQuality: (q: GraphicsQuality) => void;
   updateGraphics: (partial: Partial<GraphicsSettings>) => void;
   setTimeOfDay: (mode: TimeOfDayMode) => void;
+  setCameraMode: (mode: CameraMode, silent?: boolean) => void;
+  toggleCameraMode: () => void;
+  setShowGiftHintsOnMap: (show: boolean) => void;
   updateAudio: (partial: Partial<AudioSettings>) => void;
   setPointerLocked: (locked: boolean) => void;
 
@@ -77,12 +90,18 @@ export interface GameState {
   setDialogueModal: (modal: DialogueModalContent | null) => void;
 
   collectPresent: (id: string) => void;
+  revealGiftHint: (id: string) => void;
   toggleWorkshopDoor: () => void;
   toggleMuseumDoor: () => void;
   toggleHouseDoor: () => void;
   toggleLanternGroup: (id: string) => void;
   triggerTreeCelebration: () => void;
   finishTreeCelebration: () => void;
+
+  craftToy: () => void;
+  feedReindeer: () => void;
+  inspectSantasDesk: () => void;
+  ringWishingBell: () => void;
 
   unlockEntries: (ids: string[], notify?: boolean) => void;
   toggleSavedEntry: (id: string) => void;
@@ -96,6 +115,7 @@ export interface GameState {
 
   resetProgress: () => void;
   triggerInteract: () => void;
+  triggerJump: () => void;
   teleportPlayer: (x: number, z: number) => void;
 }
 
@@ -104,6 +124,7 @@ export const runtimeInput = {
   moveX: 0,
   moveY: 0,
   sprint: false,
+  jumpRequested: false,
   yaw: 0,
   pitch: 0.25,
   playerX: 0,
@@ -112,11 +133,16 @@ export const runtimeInput = {
   playerHeading: Math.PI,
   isMoving: false,
   isRunning: false,
+  isGrounded: true,
+  verticalVel: 0,
+  walkSpeedRatio: 0,
+  cameraBlend: 1, // 1 = third-person, 0 = first-person
   footstepCallback: null as (() => void) | null,
   interactHandler: null as (() => void) | null,
   resetPlayerFlag: false,
   snapCameraFlag: false,
   teleportTarget: null as { x: number; z: number } | null,
+  pickupBurst: null as { x: number; y: number; z: number; time: number; color: string } | null,
 };
 
 const defaultQuality = detectDefaultQuality();
@@ -132,6 +158,7 @@ const defaultGraphics: GraphicsSettings = {
   viewDistance: defaultPreset.fogFar,
   reducedMotion: false,
   timeOfDay: 'evening',
+  headBobEnabled: true,
 };
 
 const defaultAudio: AudioSettings = {
@@ -150,6 +177,8 @@ function syncPersistence(state: GameState) {
     collectedPresentIds: state.collectedPresentIds,
     treeLit: state.treeLit,
     workshopDoorOpen: state.workshopDoorOpen,
+    museumDoorOpen: state.museumDoorOpen,
+    houseDoorOpen: state.houseDoorOpen,
     toggledLanternIds: state.toggledLanternIds,
     visitedLocationIds: state.visitedLocationIds,
     unlockedEntryIds: state.unlockedEntryIds,
@@ -158,6 +187,14 @@ function syncPersistence(state: GameState) {
     inspectedExhibitIds: state.inspectedExhibitIds,
     quizAnsweredCorrectIds: state.quizAnsweredCorrectIds,
     unlockedAchievementIds: state.unlockedAchievementIds,
+    toysCrafted: state.toysCrafted,
+    reindeerFed: state.reindeerFed,
+    deskInspected: state.deskInspected,
+    bellRungCount: state.bellRungCount,
+    revealedGiftHintIds: state.revealedGiftHintIds,
+    cameraMode: state.cameraMode,
+    headBobEnabled: state.graphics.headBobEnabled,
+    showGiftHintsOnMap: state.showGiftHintsOnMap,
     graphicsQuality: state.graphicsQuality,
     timeOfDay: state.graphics.timeOfDay,
   });
@@ -176,17 +213,25 @@ export const useGameStore = create<GameState>((set, get) => ({
   graphicsQuality: defaultQuality,
   graphics: defaultGraphics,
   audio: defaultAudio,
+  cameraMode: 'third-person',
   isPointerLocked: false,
+  showGiftHintsOnMap: false,
 
   currentLocationId: 'entrance',
   visitedLocationIds: ['entrance'],
   collectedPresentIds: [],
+  revealedGiftHintIds: [],
   treeLit: false,
   treeCelebrationActive: false,
   workshopDoorOpen: false,
   museumDoorOpen: false,
   houseDoorOpen: false,
   toggledLanternIds: [],
+
+  toysCrafted: 0,
+  reindeerFed: 0,
+  deskInspected: false,
+  bellRungCount: 0,
 
   unlockedEntryIds: ['what_is_christmas'],
   savedEntryIds: [],
@@ -263,6 +308,31 @@ export const useGameStore = create<GameState>((set, get) => ({
     syncPersistence(get());
   },
 
+  setCameraMode: (cameraMode, silent = false) => {
+    if (get().cameraMode === cameraMode) return;
+    set({ cameraMode });
+    if (!silent) {
+      get().pushToast(
+        cameraMode === 'first-person' ? 'FIRST-PERSON VIEW' : 'THIRD-PERSON VIEW',
+        cameraMode === 'first-person'
+          ? 'Immersed at eye level — press V to switch back.'
+          : 'Explorer view active — press V to switch to first-person.',
+        'info'
+      );
+    }
+    syncPersistence(get());
+  },
+
+  toggleCameraMode: () => {
+    const next: CameraMode = get().cameraMode === 'third-person' ? 'first-person' : 'third-person';
+    get().setCameraMode(next);
+  },
+
+  setShowGiftHintsOnMap: (showGiftHintsOnMap) => {
+    set({ showGiftHintsOnMap });
+    syncPersistence(get());
+  },
+
   updateAudio: (partial) => set((s) => ({ audio: { ...s.audio, ...partial } })),
   setPointerLocked: (isPointerLocked) => set({ isPointerLocked }),
 
@@ -299,6 +369,16 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({ collectedPresentIds: next });
     const present = PRESENTS_DATA.find((p) => p.id === id);
 
+    if (present) {
+      runtimeInput.pickupBurst = {
+        x: present.position[0],
+        y: present.position[1] + 0.55,
+        z: present.position[2],
+        time: performance.now(),
+        color: present.ribbonColor,
+      };
+    }
+
     if (present?.unlockEntryId) {
       get().unlockEntries([present.unlockEntryId], false);
     }
@@ -312,17 +392,24 @@ export const useGameStore = create<GameState>((set, get) => ({
         'All five hidden gifts discovered!'
       );
       get().pushToast(
-        'ALL PRESENTS DISCOVERED',
+        'ALL 5 GIFTS FOUND',
         'Return to the Town Square Christmas Tree to light the village!',
         'celebration'
       );
     } else {
       get().pushToast(
-        `PRESENT FOUND (${next.length} / ${PRESENTS_DATA.length})`,
+        `GIFT FOUND (${next.length} / ${PRESENTS_DATA.length})`,
         present?.label ?? 'Holiday gift added to your pack.',
         'gold'
       );
     }
+    syncPersistence(get());
+  },
+
+  revealGiftHint: (id) => {
+    const cur = get().revealedGiftHintIds;
+    if (cur.includes(id)) return;
+    set({ revealedGiftHintIds: [...cur, id] });
     syncPersistence(get());
   },
 
@@ -400,6 +487,69 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   finishTreeCelebration: () => set({ treeCelebrationActive: false }),
+
+  craftToy: () => {
+    const next = get().toysCrafted + 1;
+    set({ toysCrafted: next });
+    get().unlockEntries(['santa_elves_lore'], false);
+    if (next >= 3) {
+      get().unlockAchievement(
+        'workshop_helper',
+        'Workshop Helper',
+        'Helped the elves assemble and wrap 3 festive toys!'
+      );
+      get().pushToast('TOY WRAPPED & PACKED', `Master helper! ${next} toys crafted for the sleigh.`, 'gold');
+    } else {
+      get().pushToast('TOY ASSEMBLED', `Crafted toy ${next} / 3 at Santa’s Workbench.`, 'gold');
+    }
+    syncPersistence(get());
+  },
+
+  feedReindeer: () => {
+    const next = get().reindeerFed + 1;
+    set({ reindeerFed: next });
+    get().unlockEntries(['reindeer_biology', 'eight_reindeer_and_myth'], false);
+    if (next >= 1) {
+      get().unlockAchievement(
+        'reindeer_friend',
+        'Reindeer Friend',
+        'Shared winter hay with the herd at Santa’s Landing!'
+      );
+    }
+    get().pushToast(
+      'REINDEER FED',
+      `The herd happily munches winter lichen & hay (${next} fed).`,
+      'gold'
+    );
+    syncPersistence(get());
+  },
+
+  inspectSantasDesk: () => {
+    const first = !get().deskInspected;
+    set({ deskInspected: true });
+    get().unlockEntries(['santa_claus_overview', 'moore_poem_1823', 'christmas_cards_history'], false);
+    if (first) {
+      get().pushToast(
+        'LETTER LEDGER INSPECTED',
+        'Read Santa’s wish ledger & unlocked card/letter history!',
+        'gold'
+      );
+    }
+    syncPersistence(get());
+  },
+
+  ringWishingBell: () => {
+    const next = get().bellRungCount + 1;
+    set({ bellRungCount: next });
+    get().pushToast(
+      'FESTIVE BELLS CHIME',
+      next === 1
+        ? 'Warm golden tones echo across Wonder Village!'
+        : `Village wishing bell rung ${next} times.`,
+      'info'
+    );
+    syncPersistence(get());
+  },
 
   unlockEntries: (ids, notify = true) => {
     const cur = get().unlockedEntryIds;
@@ -492,12 +642,17 @@ export const useGameStore = create<GameState>((set, get) => ({
     runtimeInput.snapCameraFlag = true;
     set({
       collectedPresentIds: [],
+      revealedGiftHintIds: [],
       treeLit: false,
       treeCelebrationActive: false,
       workshopDoorOpen: false,
       museumDoorOpen: false,
       houseDoorOpen: false,
       toggledLanternIds: [],
+      toysCrafted: 0,
+      reindeerFed: 0,
+      deskInspected: false,
+      bellRungCount: 0,
       visitedLocationIds: ['entrance'],
       unlockedEntryIds: ['what_is_christmas'],
       savedEntryIds: [],
@@ -518,6 +673,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (runtimeInput.interactHandler) runtimeInput.interactHandler();
   },
 
+  triggerJump: () => {
+    runtimeInput.jumpRequested = true;
+  },
+
   teleportPlayer: (x, z) => {
     runtimeInput.teleportTarget = { x, z };
     runtimeInput.snapCameraFlag = true;
@@ -527,4 +686,53 @@ export const useGameStore = create<GameState>((set, get) => ({
 
 export function getLocationMeta(id: LocationId) {
   return VILLAGE_LOCATIONS.find((l) => l.id === id) ?? VILLAGE_LOCATIONS[0];
+}
+
+export interface StoryChapterInfo {
+  chapter: number;
+  title: string;
+  objective: string;
+}
+
+export function getStoryChapter(state: Pick<GameState, 'collectedPresentIds' | 'metNpcIds' | 'treeLit'>): StoryChapterInfo {
+  if (state.treeLit) {
+    return {
+      chapter: 5,
+      title: 'Chapter 5 — Christmas Celebration',
+      objective: 'Explore Santa’s village, craft toys, feed reindeer & read history!',
+    };
+  }
+  if (state.collectedPresentIds.length >= PRESENTS_DATA.length) {
+    return {
+      chapter: 5,
+      title: 'Chapter 5 — Return to the Tree',
+      objective: 'All 5 gifts found! Light the Town Square Tree [E].',
+    };
+  }
+  if (state.collectedPresentIds.length > 0) {
+    return {
+      chapter: 3,
+      title: 'Chapter 3 — The Lost Christmas Gifts',
+      objective: `Discover the remaining ${PRESENTS_DATA.length - state.collectedPresentIds.length} hidden gift(s) around the village.`,
+    };
+  }
+  if (state.metNpcIds.includes('santa')) {
+    return {
+      chapter: 3,
+      title: 'Chapter 3 — The Lost Christmas Gifts',
+      objective: 'Find 5 hidden gifts across the village (check Journal [J] for clues).',
+    };
+  }
+  if (state.metNpcIds.length > 0) {
+    return {
+      chapter: 2,
+      title: 'Chapter 2 — Meet Santa Claus',
+      objective: 'Speak with Santa Claus beside the Town Square Tree.',
+    };
+  }
+  return {
+    chapter: 1,
+    title: 'Chapter 1 — Welcome to Christmas Village',
+    objective: 'Follow the lantern road north to meet Santa in Town Square.',
+  };
 }

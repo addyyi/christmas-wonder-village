@@ -9,6 +9,8 @@ export function SettingsPanel() {
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
   const updateGraphics = useGameStore((s) => s.updateGraphics);
   const setTimeOfDay = useGameStore((s) => s.setTimeOfDay);
+  const cameraMode = useGameStore((s) => s.cameraMode);
+  const setCameraMode = useGameStore((s) => s.setCameraMode);
   const audio = useGameStore((s) => s.audio);
   const updateAudio = useGameStore((s) => s.updateAudio);
 
@@ -24,6 +26,36 @@ export function SettingsPanel() {
         <div className="cwv-card-eyebrow">CHRISTMAS WONDER VILLAGE</div>
         <h2 className="cwv-card-title">SETTINGS</h2>
         <div className="cwv-pause-divider" />
+
+        <div className="cwv-pause-section">
+          <div className="cwv-section-label">CAMERA PERSPECTIVE (OR PRESS V)</div>
+          <div className="cwv-segmented">
+            <button
+              type="button"
+              className={`cwv-seg-btn ${cameraMode === 'third-person' ? 'active' : ''}`}
+              onClick={() => setCameraMode('third-person')}
+            >
+              THIRD-PERSON
+            </button>
+            <button
+              type="button"
+              className={`cwv-seg-btn ${cameraMode === 'first-person' ? 'active' : ''}`}
+              onClick={() => setCameraMode('first-person')}
+            >
+              FIRST-PERSON
+            </button>
+          </div>
+          <div className="cwv-toggle-row">
+            <label>
+              <input
+                type="checkbox"
+                checked={graphics.headBobEnabled}
+                onChange={(e) => updateGraphics({ headBobEnabled: e.target.checked })}
+              />
+              <span>First-Person Head Bob</span>
+            </label>
+          </div>
+        </div>
 
         <div className="cwv-pause-section">
           <div className="cwv-section-label">TIME OF DAY</div>

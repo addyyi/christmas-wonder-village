@@ -99,6 +99,22 @@ export const VILLAGE_MISSIONS: MissionDef[] = [
     targetCount: 5,
     rewardText: 'Earns the Winter Historian achievement.',
   },
+  {
+    id: 'mission_workshop',
+    title: 'Help at Santa’s Workbench',
+    shortDesc: 'Step inside Santa’s Workshop and assemble 3 festive toys at the crafting bench.',
+    locationLabel: "Santa's Workshop",
+    targetCount: 3,
+    rewardText: 'Earns the Workshop Helper achievement.',
+  },
+  {
+    id: 'mission_reindeer',
+    title: 'Feed the Reindeer Herd',
+    shortDesc: 'Visit the fenced paddock at Santa’s Landing and share winter hay with the reindeer.',
+    locationLabel: "Santa's Landing",
+    targetCount: 1,
+    rewardText: 'Earns the Reindeer Friend achievement.',
+  },
 ];
 
 export const ACHIEVEMENTS: AchievementDef[] = [
@@ -149,5 +165,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     title: 'Twilight to Dawn',
     description: 'Experience a different time of day in the alpine valley.',
     icon: 'music',
+  },
+  {
+    id: 'workshop_helper',
+    title: 'Workshop Helper',
+    description: 'Assembled and wrapped 3 festive toys at Santa’s Workshop.',
+    icon: 'gift',
+  },
+  {
+    id: 'reindeer_friend',
+    title: 'Reindeer Friend',
+    description: 'Fed the reindeer herd at Santa’s Landing paddock.',
+    icon: 'star',
   },
 ];

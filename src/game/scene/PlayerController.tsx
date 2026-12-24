@@ -13,6 +13,9 @@ import {
 const WALK_SPEED = 5.4;
 const RUN_SPEED = 9.2;
 const PLAYER_RADIUS = 0.55;
+const JUMP_SPEED = 6.2;
+const GRAVITY = 17.5;
+const COYOTE_TIME = 0.12;
 
 /**
  * Articulated Third-Person Winter Explorer matching Reference 11:
@@ -20,7 +23,8 @@ const PLAYER_RADIUS = 0.55;
  * - Knit beanie, plaid scarf, leather gloves
  * - Olive-canvas & brown-leather backpack
  * - Dark charcoal cargo pants with brown knee patches & lace-up boots
- * Smooth procedural Idle, Walk, Run, Turn animation + collision-resolved movement.
+ * Smooth procedural Idle, Walk, Run, Jump, Turn animation + collision-resolved movement.
+ * Supports seamless First-Person / Third-Person switching via [V].
  */
 export function PlayerController() {
   const rootRef = useRef<THREE.Group>(null);
@@ -36,6 +40,9 @@ export function PlayerController() {
   const heading = useRef(Math.PI);
   const walkPhase = useRef(0);
   const stepAccum = useRef(0);
+  const verticalVel = useRef(0);
+  const isGrounded = useRef(true);
+  const coyoteTimer = useRef(0);
 
   const setCurrentLocation = useGameStore((s) => s.setCurrentLocation);
 
@@ -71,6 +78,29 @@ export function PlayerController() {
       keys.current.add(code);
 
       const store = useGameStore.getState();
+      if (
+        (code === 'KeyV' || e.key === 'v' || e.key === 'V') &&
+        store.screen === 'playing' &&
+        !store.journalOpen &&
+        !store.dialogueModal &&
+        !store.infoModal
+      ) {
+        audioEngine.unlock();
+        audioEngine.playInteract();
+        store.toggleCameraMode();
+        return;
+      }
+      if (
+        code === 'Space' &&
+        store.screen === 'playing' &&
+        !store.journalOpen &&
+        !store.dialogueModal &&
+        !store.infoModal
+      ) {
+        audioEngine.unlock();
+        runtimeInput.jumpRequested = true;
+        return;
+      }
       if ((code === 'KeyJ' || e.key === 'j' || e.key === 'J') && store.screen === 'playing') {
         audioEngine.unlock();
         if (store.journalOpen) store.closeJournal();
@@ -114,6 +144,9 @@ export function PlayerController() {
       heading.current = Math.PI;
       runtimeInput.yaw = 0;
       vel.current.set(0, 0);
+      verticalVel.current = 0;
+      isGrounded.current = true;
+      coyoteTimer.current = 0;
     }
 
     // Handle map fast-travel teleport
@@ -122,6 +155,8 @@ export function PlayerController() {
       runtimeInput.teleportTarget = null;
       pos.current.set(x, getTerrainHeight(x, z), z);
       vel.current.set(0, 0);
+      verticalVel.current = 0;
+      isGrounded.current = true;
     }
 
     let ix = runtimeInput.moveX;
@@ -141,6 +176,7 @@ export function PlayerController() {
       ix = 0;
       iz = 0;
       sprinting = false;
+      runtimeInput.jumpRequested = false;
     }
 
     const inputLen = Math.hypot(ix, iz);
@@ -159,7 +195,7 @@ export function PlayerController() {
     const targetVx = worldDirX * targetSpeed;
     const targetVz = worldDirZ * targetSpeed;
 
-    const accel = targetSpeed > 0 ? 10 : 12;
+    const accel = isGrounded.current ? (targetSpeed > 0 ? 10 : 12) : 5.5;
     vel.current.x += (targetVx - vel.current.x) * Math.min(1, dt * accel);
     vel.current.y += (targetVz - vel.current.y) * Math.min(1, dt * accel);
 
@@ -181,15 +217,22 @@ export function PlayerController() {
       pos.current.x = rx;
       pos.current.z = rz;
 
-      // Smoothly turn player toward movement vector
-      const targetAngle = Math.atan2(vel.current.x, vel.current.y);
-      let diff = targetAngle - heading.current;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      heading.current += diff * Math.min(1, dt * 11);
+      // Smoothly turn player toward movement vector in third-person
+      if (store.cameraMode === 'third-person') {
+        const targetAngle = Math.atan2(vel.current.x, vel.current.y);
+        let diff = targetAngle - heading.current;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        heading.current += diff * Math.min(1, dt * 11);
+      }
     }
 
-    // Smooth ground tracking (plus raised pier height over lake pier)
+    // Keep player heading synced with camera yaw in first-person
+    if (store.cameraMode === 'first-person') {
+      heading.current = runtimeInput.yaw + Math.PI;
+    }
+
+    // Compute ground elevation (plus raised pier & creek footbridge)
     let groundY = getTerrainHeight(pos.current.x, pos.current.z);
     if (
       pos.current.x > -24.2 &&
@@ -207,7 +250,43 @@ export function PlayerController() {
     ) {
       groundY = Math.max(groundY, 0.72);
     }
-    pos.current.y += (groundY - pos.current.y) * Math.min(1, dt * 14);
+
+    // Coyote timer & jump impulse
+    if (isGrounded.current) {
+      coyoteTimer.current = COYOTE_TIME;
+    } else {
+      coyoteTimer.current = Math.max(0, coyoteTimer.current - dt);
+    }
+
+    if (runtimeInput.jumpRequested) {
+      runtimeInput.jumpRequested = false;
+      if (!inputBlocked && coyoteTimer.current > 0) {
+        verticalVel.current = JUMP_SPEED;
+        isGrounded.current = false;
+        coyoteTimer.current = 0;
+        audioEngine.playJump();
+      }
+    }
+
+    // Vertical physics
+    if (!isGrounded.current || pos.current.y > groundY + 0.05) {
+      verticalVel.current -= GRAVITY * dt;
+      pos.current.y += verticalVel.current * dt;
+      if (pos.current.y <= groundY) {
+        pos.current.y = groundY;
+        if (verticalVel.current < -3.5) {
+          audioEngine.playFootstep();
+        }
+        verticalVel.current = 0;
+        isGrounded.current = true;
+      } else {
+        isGrounded.current = false;
+      }
+    } else {
+      pos.current.y += (groundY - pos.current.y) * Math.min(1, dt * 14);
+      verticalVel.current = 0;
+      isGrounded.current = true;
+    }
 
     // Sync shared runtime refs for camera & interaction detector
     runtimeInput.playerX = pos.current.x;
@@ -216,6 +295,9 @@ export function PlayerController() {
     runtimeInput.playerHeading = heading.current;
     runtimeInput.isMoving = isMoving;
     runtimeInput.isRunning = isRunning;
+    runtimeInput.isGrounded = isGrounded.current;
+    runtimeInput.verticalVel = verticalVel.current;
+    runtimeInput.walkSpeedRatio = Math.min(1, speed / RUN_SPEED);
 
     // Update current village location badge
     const loc = detectLocation(pos.current.x, pos.current.z);
@@ -223,15 +305,26 @@ export function PlayerController() {
       setCurrentLocation(loc.id);
     }
 
-    // Position & orient character root
+    // Position, orient & hide mesh in first-person so camera never clips inside beanie/head
     if (rootRef.current) {
       rootRef.current.position.copy(pos.current);
       rootRef.current.rotation.y = heading.current;
+      rootRef.current.visible = runtimeInput.cameraBlend > 0.18 || store.screen !== 'playing';
     }
 
-    // Procedural skeletal animation (Idle breathing / Walk stride / Run stride)
+    // Procedural skeletal animation (Idle breathing / Walk stride / Run stride / Jump pose)
     const t = state.clock.elapsedTime;
-    if (isMoving) {
+    if (!isGrounded.current) {
+      const airSettle = Math.min(1, dt * 10);
+      if (leftLegRef.current) leftLegRef.current.rotation.x += (0.28 - leftLegRef.current.rotation.x) * airSettle;
+      if (rightLegRef.current) rightLegRef.current.rotation.x += (-0.22 - rightLegRef.current.rotation.x) * airSettle;
+      if (leftArmRef.current) leftArmRef.current.rotation.x += (-0.35 - leftArmRef.current.rotation.x) * airSettle;
+      if (rightArmRef.current) rightArmRef.current.rotation.x += (-0.35 - rightArmRef.current.rotation.x) * airSettle;
+      if (bodyRef.current) {
+        bodyRef.current.position.y = 0.06;
+        bodyRef.current.rotation.x += (0.08 - bodyRef.current.rotation.x) * airSettle;
+      }
+    } else if (isMoving) {
       const cycleRate = isRunning ? 11.5 : 7.8;
       walkPhase.current += dt * cycleRate;
       const swing = isRunning ? 0.72 : 0.46;

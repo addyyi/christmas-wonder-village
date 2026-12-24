@@ -240,6 +240,43 @@ class AudioEngine {
     });
   }
 
+  public playJump() {
+    if (!this.ctx || !this.sfxGain || !this.settings.sfxEnabled || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(340, t + 0.11);
+    env.gain.setValueAtTime(0.001, t);
+    env.gain.exponentialRampToValueAtTime(0.08, t + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
+
+  public playCraft() {
+    if (!this.ctx || !this.sfxGain || !this.settings.sfxEnabled || this.ctx.state !== 'running') return;
+    const notes = [330, 440, 554.37, 659.25];
+    notes.forEach((f, idx) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const t = this.ctx.currentTime + idx * 0.06;
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      env.gain.setValueAtTime(0.001, t);
+      env.gain.exponentialRampToValueAtTime(0.11, t + 0.015);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  }
+
   public dispose() {
     if (this.musicTimer !== null) {
       window.clearInterval(this.musicTimer);

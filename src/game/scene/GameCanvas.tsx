@@ -10,6 +10,7 @@ import { PlayerController } from './PlayerController';
 import { FollowCamera } from './FollowCamera';
 import { CollectibleSystem } from './CollectibleSystem';
 import { InteractionSystem } from './InteractionSystem';
+import { AtmosphereFX } from './AtmosphereFX';
 import { TownSquare } from '../locations/TownSquare';
 import { SantasWorkshop } from '../locations/SantasWorkshop';
 import { CandyCaneStreet } from '../locations/CandyCaneStreet';
@@ -126,6 +127,7 @@ export function GameCanvas() {
             <PlayerController />
             <FollowCamera />
             <Snowfall />
+            <AtmosphereFX />
             <PerfProbe />
             <ReadyNotifier />
           </Suspense>

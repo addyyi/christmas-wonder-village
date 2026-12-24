@@ -62,6 +62,11 @@ export function JournalModal() {
   const quizAnsweredCorrectIds = useGameStore((s) => s.quizAnsweredCorrectIds);
   const recordQuizCorrect = useGameStore((s) => s.recordQuizCorrect);
   const unlockedAchievementIds = useGameStore((s) => s.unlockedAchievementIds);
+  const toysCrafted = useGameStore((s) => s.toysCrafted);
+  const reindeerFed = useGameStore((s) => s.reindeerFed);
+  const bellRungCount = useGameStore((s) => s.bellRungCount);
+  const showGiftHintsOnMap = useGameStore((s) => s.showGiftHintsOnMap);
+  const setShowGiftHintsOnMap = useGameStore((s) => s.setShowGiftHintsOnMap);
   const teleportPlayer = useGameStore((s) => s.teleportPlayer);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +112,8 @@ export function JournalModal() {
       case 'mission_meet_crew': return metNpcIds.length;
       case 'mission_museum': return inspectedExhibitIds.length;
       case 'mission_scholar': return quizAnsweredCorrectIds.length;
+      case 'mission_workshop': return Math.min(3, toysCrafted);
+      case 'mission_reindeer': return Math.min(1, reindeerFed);
       default: return 0;
     }
   };
@@ -572,6 +579,14 @@ export function JournalModal() {
                 </p>
               </div>
               <div className="cwv-info-card">
+                <h4>Christmas Simulator Activities</h4>
+                <p>
+                  Toys Crafted: <strong>{toysCrafted}</strong> / 3 &bull; Reindeer Fed:{' '}
+                  <strong>{reindeerFed}</strong> &bull; Wishing Bell Rung:{' '}
+                  <strong>{bellRungCount}</strong>
+                </p>
+              </div>
+              <div className="cwv-info-card">
                 <h4>Bookmarked Entries ({savedEntryIds.length})</h4>
                 <div className="cwv-related-row">
                   {savedEntryIds.length === 0 && <span className="cwv-card-muted">Bookmark any entry inside the Encyclopedia tab.</span>}
@@ -633,6 +648,26 @@ export function JournalModal() {
                   <line x1="-10" y1="-4" x2="-34" y2="-20" stroke="#8592a1" strokeWidth="1.8" />
                   <line x1="10" y1="-6" x2="34" y2="-22" stroke="#8592a1" strokeWidth="1.8" />
 
+                  {/* Optional gift hint search rings (preserves exploration by default) */}
+                  {showGiftHintsOnMap &&
+                    PRESENTS_DATA.filter((p) => !collectedPresentIds.includes(p.id)).map((p) => {
+                      const loc = VILLAGE_LOCATIONS.find((l) => l.id === p.locationId);
+                      const cx = loc ? loc.center[0] : p.position[0];
+                      const cy = loc ? loc.center[1] : p.position[2];
+                      return (
+                        <circle
+                          key={p.id}
+                          cx={cx}
+                          cy={cy}
+                          r="9.5"
+                          fill="rgba(227, 83, 83, 0.14)"
+                          stroke="#e35353"
+                          strokeWidth="0.6"
+                          strokeDasharray="1.8 1.2"
+                        />
+                      );
+                    })}
+
                   {/* Locations */}
                   {VILLAGE_LOCATIONS.map((loc) => (
                     <g
@@ -667,20 +702,6 @@ export function JournalModal() {
                     </g>
                   ))}
 
-                  {/* Uncollected presents */}
-                  {PRESENTS_DATA.filter((p) => !collectedPresentIds.includes(p.id)).map((p) => (
-                    <rect
-                      key={p.id}
-                      x={p.position[0] - 1.1}
-                      y={p.position[2] - 1.1}
-                      width="2.2"
-                      height="2.2"
-                      fill="#e35353"
-                      stroke="#ffe085"
-                      strokeWidth="0.35"
-                    />
-                  ))}
-
                   {/* Player Marker */}
                   <circle
                     cx={runtimeInput.playerX}
@@ -694,11 +715,23 @@ export function JournalModal() {
                 <div className="cwv-map-legend">
                   <span><i style={{ background: '#52f0b5' }} /> You</span>
                   <span><i style={{ background: '#dfbe78' }} /> Visited (click to travel)</span>
-                  <span><i style={{ background: '#e35353' }} /> Uncollected Gift</span>
+                  {showGiftHintsOnMap && <span><i style={{ background: '#e35353' }} /> Gift Search Zone</span>}
                 </div>
               </div>
               <div className="cwv-map-list">
-                <h4>Fast Travel</h4>
+                <h4>Exploration Aids</h4>
+                <button
+                  type="button"
+                  className={`cwv-menu-btn ${showGiftHintsOnMap ? 'cwv-menu-btn-primary' : ''}`}
+                  onClick={() => {
+                    audioEngine.playInteract();
+                    setShowGiftHintsOnMap(!showGiftHintsOnMap);
+                  }}
+                >
+                  <Gift size={13} />
+                  <span>{showGiftHintsOnMap ? 'Hide Gift Hints' : 'Show Gift Hints on Map'}</span>
+                </button>
+                <h4 style={{ marginTop: 10 }}>Fast Travel</h4>
                 {VILLAGE_LOCATIONS.map((loc) => (
                   <button
                     key={loc.id}
@@ -712,7 +745,7 @@ export function JournalModal() {
                       }
                     }}
                   >
-                    <Gift size={13} />
+                    <MapPin size={13} />
                     <span>{loc.name}</span>
                   </button>
                 ))}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Footprints, Hand } from 'lucide-react';
+import { ArrowUp, Eye, Footprints, Hand } from 'lucide-react';
 import { audioEngine } from '../game/audio';
 import { runtimeInput, useGameStore } from '../game/store';
 
@@ -7,12 +7,15 @@ import { runtimeInput, useGameStore } from '../game/store';
  * Responsive touch controls for mobile/tablet viewports:
  * - Left virtual joystick for movement
  * - Right swipe pad for camera rotation
- * - Sprint & Interact action buttons
+ * - Camera switch (1P/3P), Jump, Sprint & Interact action buttons
  */
 export function MobileControls() {
   const screen = useGameStore((s) => s.screen);
+  const cameraMode = useGameStore((s) => s.cameraMode);
+  const toggleCameraMode = useGameStore((s) => s.toggleCameraMode);
   const activeInteractable = useGameStore((s) => s.activeInteractable);
   const triggerInteract = useGameStore((s) => s.triggerInteract);
+  const triggerJump = useGameStore((s) => s.triggerJump);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
@@ -57,8 +60,11 @@ export function MobileControls() {
     const dx = t.clientX - swipeRef.current.x;
     const dy = t.clientY - swipeRef.current.y;
     swipeRef.current = { x: t.clientX, y: t.clientY };
+    const isFp = cameraMode === 'first-person';
     runtimeInput.yaw -= dx * 0.0065;
-    runtimeInput.pitch = Math.max(0.08, Math.min(0.85, runtimeInput.pitch + dy * 0.005));
+    runtimeInput.pitch = isFp
+      ? Math.max(-0.95, Math.min(0.95, runtimeInput.pitch - dy * 0.0045))
+      : Math.max(0.08, Math.min(0.85, runtimeInput.pitch + dy * 0.005));
   };
 
   const handleSwipeEnd = () => {
@@ -90,6 +96,29 @@ export function MobileControls() {
 
       {/* Action buttons */}
       <div className="cwv-mobile-actions">
+        <button
+          type="button"
+          className="cwv-touch-btn"
+          onClick={() => {
+            audioEngine.unlock();
+            audioEngine.playInteract();
+            toggleCameraMode();
+          }}
+          aria-label="Switch Camera Perspective"
+        >
+          <Eye size={18} />
+        </button>
+        <button
+          type="button"
+          className="cwv-touch-btn"
+          onClick={() => {
+            audioEngine.unlock();
+            triggerJump();
+          }}
+          aria-label="Jump"
+        >
+          <ArrowUp size={20} />
+        </button>
         <button
           type="button"
           className="cwv-touch-btn"

@@ -205,6 +205,34 @@ export function InteractionSystem() {
         radius: 2.3,
         lanternGroup: 'sq_se',
       },
+      {
+        id: 'workshop_workbench',
+        kind: 'toy_workbench',
+        prompt: 'ASSEMBLE & WRAP A TOY',
+        position: [-32.4, workshopY + 0.16, -21.6],
+        radius: 3.0,
+      },
+      {
+        id: 'reindeer_feed_trough',
+        kind: 'reindeer_feed',
+        prompt: 'FEED THE REINDEER',
+        position: [38.6, landingY, -22.4],
+        radius: 3.2,
+      },
+      {
+        id: 'santas_writing_desk',
+        kind: 'santas_desk',
+        prompt: "INSPECT SANTA'S LEDGER DESK",
+        position: [35.6, houseY + 0.16, -2.0],
+        radius: 2.8,
+      },
+      {
+        id: 'town_wishing_bell',
+        kind: 'wishing_bell',
+        prompt: 'RING VILLAGE WISHING BELL',
+        position: [4.5, 0, 13.8],
+        radius: 2.6,
+      },
     ];
   }, []);
 
@@ -247,20 +275,94 @@ export function InteractionSystem() {
             store.toggleLanternGroup(target.lanternGroup);
           }
           break;
-        case 'npc_santa':
+        case 'npc_santa': {
           audioEngine.playSleighBells();
           store.markNpcMet('santa', target.unlockEntryIds);
+          const foundCount = store.collectedPresentIds.length;
+          const remaining = PRESENTS_DATA.filter((p) => !store.collectedPresentIds.includes(p.id));
+          const nextClue = remaining[0];
+
+          const lines = store.treeLit
+            ? [
+                'Merry Christmas, dear friend! Look how brightly our great Town Square Tree shines across the alpine valley!',
+                'Because of you, all five gifts are back where they belong. Feel free to keep exploring our History Museum, helping elves at the Workshop, and feeding the reindeer!',
+              ]
+            : foundCount >= PRESENTS_DATA.length
+            ? [
+                'Ho, ho, ho! Incredible work—you found ALL FIVE hidden gifts!',
+                'Step right up beside the great Town Square Christmas Tree behind me and press [E] to begin our lighting ceremony!',
+              ]
+            : foundCount > 0
+            ? [
+                `Splendid progress! You have already gathered ${foundCount} of the ${PRESENTS_DATA.length} lost gifts.`,
+                `Keep exploring the village—every lantern path leads to a story. Would you like a clue for one of the remaining gifts?`,
+              ]
+            : [
+                'Ho, ho, ho! Welcome to Christmas Wonder Village, traveler!',
+                'Five special gifts are tucked around our village. Find them all to light our great Town Square Tree—and visit the History Museum east of the Clocktower to separate history from folklore!',
+              ];
+
+          const choices = [
+            ...(nextClue
+              ? [
+                  {
+                    label: 'Give me a clue for a missing gift',
+                    nextLines: [
+                      `Let me check my ledger... Ah! Keep an eye out for the ${nextClue.label}.`,
+                      `Clue: "${nextClue.clue}"`,
+                    ],
+                  },
+                ]
+              : []),
+            {
+              label: 'Where did Santa Claus come from?',
+              nextLines: [
+                'I grew out of centuries of stories: the generous 4th-century bishop Saint Nicholas of Myra, Dutch Sinterklaas, the 1823 poem "A Visit from St. Nicholas," Thomas Nast’s 1860s illustrations, and Haddon Sundblom’s warm paintings from 1931.',
+                'Important note: Coca-Cola did NOT invent me—red suits appeared decades earlier, though Sundblom’s 1931 paintings made the cozy modern look famous worldwide!',
+              ],
+              entryId: 'santa_claus_overview',
+            },
+            {
+              label: 'What else can I do in the village?',
+              nextLines: [
+                'Open Santa’s Workshop to help the elves craft wooden toys, visit Santa’s Landing to feed the reindeer, or stop by my Residence to inspect my letter ledger.',
+                'Press [V] anytime to switch between First-Person and Third-Person views, and [J] to open your Christmas Encyclopedia!',
+              ],
+            },
+          ];
+
           store.setDialogueModal({
             speaker: 'Santa Claus',
             role: 'Wonder Village Host',
-            badge: 'Mythology & History',
-            lines: [
-              'Ho, ho, ho! Welcome to Christmas Wonder Village, traveler!',
-              'People often ask where my red suit and sleigh came from. Truth is, I grew out of centuries of stories: the generous 4th-century bishop Saint Nicholas of Myra, Dutch Sinterklaas, the 1823 poem "A Visit from St. Nicholas," Thomas Nast’s 1860s illustrations, and Haddon Sundblom’s warm paintings from 1931.',
-              'Five special gifts are tucked around our village. Find them all to light our great Town Square Tree—and visit the History Museum east of the Clocktower to separate history from folklore!',
-            ],
+            badge: store.treeLit ? 'Celebration Active' : `Gifts: ${foundCount}/5`,
+            lines,
             entryId: 'santa_claus_overview',
+            choices,
           });
+          break;
+        }
+        case 'toy_workbench':
+          audioEngine.playCraft();
+          store.craftToy();
+          break;
+        case 'reindeer_feed':
+          audioEngine.playSleighBells();
+          store.feedReindeer();
+          break;
+        case 'santas_desk':
+          audioEngine.playInteract();
+          store.inspectSantasDesk();
+          store.setInfoModal({
+            title: "Santa's Writing Desk & Wish Ledger",
+            subtitle: "SANTA'S RESIDENCE",
+            body: 'Stacked beside a brass inkwell are handwritten wish lists from children across the globe—reminders of kindness, family, and winter traditions. Commercial Christmas cards began in London in 1843 when Sir Henry Cole commissioned John Callcott Horsley to illustrate the very first printed holiday card.',
+            badge: 'Workshop & Residence',
+            entryId: 'christmas_cards_history',
+          });
+          break;
+        case 'wishing_bell':
+          audioEngine.playSleighBells();
+          store.ringWishingBell();
           break;
         case 'npc_mrs_claus':
           audioEngine.playInteract();
@@ -389,6 +491,22 @@ export function InteractionSystem() {
             prompt: store.houseDoorOpen
               ? "CLOSE SANTA'S DOOR"
               : "OPEN SANTA'S RESIDENCE",
+          };
+        } else if (item.kind === 'toy_workbench') {
+          best = {
+            ...item,
+            prompt:
+              store.toysCrafted >= 3
+                ? `ASSEMBLE ANOTHER TOY (${store.toysCrafted} CRAFTED)`
+                : `ASSEMBLE & WRAP A TOY (${store.toysCrafted}/3)`,
+          };
+        } else if (item.kind === 'reindeer_feed') {
+          best = {
+            ...item,
+            prompt:
+              store.reindeerFed > 0
+                ? `FEED REINDEER AGAIN (${store.reindeerFed} FED)`
+                : 'FEED THE REINDEER',
           };
         } else {
           best = item;

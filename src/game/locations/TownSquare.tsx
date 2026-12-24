@@ -266,6 +266,22 @@ export function TownSquare() {
         <FenceSegment start={[-5.2, 0, 0]} end={[-12, 0, 0]} />
         <FenceSegment start={[5.2, 0, 0]} end={[12, 0, 0]} />
       </group>
+
+      {/* Interactive Village Wishing Bell post matching notice board */}
+      <group position={[4.5, 0, 13.8]} name="town_wishing_bell">
+        <mesh position={[0, 1.35, 0]} material={mats.timberDark} castShadow>
+          <boxGeometry args={[0.18, 2.7, 0.18]} />
+        </mesh>
+        <mesh position={[0.45, 2.55, 0]} material={mats.timberDark} castShadow>
+          <boxGeometry args={[1.05, 0.16, 0.18]} />
+        </mesh>
+        <mesh position={[0.78, 2.22, 0]} material={mats.brass} castShadow>
+          <coneGeometry args={[0.26, 0.44, 12]} />
+        </mesh>
+        <mesh position={[0.78, 1.98, 0]} material={mats.iron}>
+          <sphereGeometry args={[0.075, 8, 8]} />
+        </mesh>
+      </group>
     </group>
   );
 }
